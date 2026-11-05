@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SideKick PS Changelog</title>
+<style>
+  :root {
+    --bg: #16181d;
+    --panel: #1f2229;
+    --border: #323641;
+    --text: #e6e8ee;
+    --muted: #9aa1ae;
+    --accent: #4f8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  .bar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .bar h1 { font-size: 17px; margin: 0; flex: 1; font-weight: 600; }
+  .bar a { color: var(--accent); text-decoration: none; font-size: 13px; }
+  .bar a:hover { text-decoration: underline; }
+  main {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+  }
+  h1, h2, h3, h4 { color: #fff; line-height: 1.3; }
+  h1 { font-size: 1.9em; border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+  h2 { font-size: 1.45em; margin-top: 1.6em; border-bottom: 1px solid var(--border); padding-bottom: .2em; }
+  h3 { font-size: 1.15em; }
+  a { color: var(--accent); }
+  code {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.9em;
+  }
+  ul { padding-left: 1.5em; }
+  li { margin: .35em 0; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>SideKick PS Changelog</h1>
+  <a href="https://ps.ghl-sidekick.com/changelog.html" target="_blank" rel="noopener">Live version</a>
+</div>
+<main>
+<h1>SideKick_PS Changelog</h1>
+<h2>Requires AutoHotkey v1.1+</h2>
+<h2>Unreleased (2026-11-02)</h2>
+<h3>Changed</h3>
+<ul>
+<li><strong>What's New dialog replaced with a hosted changelog page.</strong> The version-change popup (unreliable parsing of <code>version.json</code>) is gone. A new <strong>📝 Changelog</strong> button in the Settings window opens the release notes in the browser, HTML-formatted, at https://ps.ghl-sidekick.com/changelog.html (regenerated from this file by <code>_Tools/gen_changelog_html.py</code>).</li>
+</ul>
+<ul>
+<li><strong>Searchable dropdowns across Settings.</strong> Every dropdown in the Settings window (GHL contact/opp tags, Lead Flow, Print, Cardly, GoCardless templates, Toolbar, Display, Sounds, editor) now opens a dark popup with a <strong>Search…</strong> box instead of the native list. Typing filters; Up/Down/Enter/Esc work. Tag and template lists add <strong>(None)</strong> (clears the value) and <strong>(refresh)</strong> (reloads the list from GHL and reopens the popup). The separate 🔄 / Refresh / ▾ buttons are removed. Free text is still accepted in the tag, template and folder boxes (Enter with no match keeps what you typed). Implemented in the new <code>Inc_DropPicker.ahk</code>; each field keeps its own variable and g-label.</li>
+</ul>
+<ul>
+<li><strong>Log retention extended to 3 months.</strong> Debug logs are kept for 90 days (was 7) to support development diagnostics.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>DarkMsgBox buttons clipped long labels.</strong> Button width was fixed at 100×DPI, so labels like "Start From Next Available Date" were cut off. Buttons now auto-size to their label and the window widens to fit (one fix covers all DarkMsgBox dialogs).</li>
+<li><strong>Payment Calculator reported success on a clobbered write.</strong> <code>UpdatePS</code> verified only that *some* payment line survived the ProSelect auto-backup race; a save that kept just the deposit still passed (McIntosh-Burrowes P26094P — 8 DD lines lost on 2026-09-07). It now checks the payment count against the number written and retries on a shortfall.</li>
+<li><strong>GoCardless flow didn't record the pay frequency.</strong> Plans built from the GoCardless button wrote the paylines but no <code>recurring</code> value, so a rebuild had no record of monthly/weekly/bi-weekly/4-weekly. The frequency is now inferred from the payline gaps (<code>GC_InferRecurring</code>) and written to the album meta, and <code>GC_PersistPaylinesToIni</code> infers it instead of defaulting to a possibly-stale "Monthly".</li>
+<li><strong>GHL email template refresh always failed if a template name contained "error".</strong> The refresh handlers (GoCardless email, GoCardless SMS, Print room capture, Print PDF, silent wizard refresh) treated any occurrence of "ERROR" in the output as a failure, so a template called "Email error appologie" rejected the whole list. They now only fail on a line starting <code>ERROR|</code> or <code>API_ERROR|</code>, which is what <code>sync_ps_invoice</code> prints on a real failure.</li>
+</ul>
+<ul>
+<li><strong>GoCardless duplicate first payment on weekend roll-forward.</strong> When GoCardless silently moved the first charge date from a Sunday to the next working day (Monday), the plan injection appended the shifted payline instead of replacing the original, so an 18-payment schedule became 19 Direct Debit lines (£94.28 over-collected) and the balance no longer ended at zero. The injection now compares the schedule GoCardless returns against the album's paylines and, on any date/amount drift, replaces the Direct Debit lines (<code>--clear-method-all</code>) rather than appending. (Papworth P26093P, 2026-11-02)</li>
+<li><strong>Balance-zero guard after GoCardless injection.</strong> After the plan is written back into the album, SideKick_PS now sums the Direct Debit lines and checks them against the scheduled balance. A mismatch raises a "Pay Plan Created — Check Balance" warning so the schedule can be corrected (extend/shorten the term) instead of silently ending short or over.</li>
+<li><strong>Cardly artwork upload 403 (AWS WAF).</strong> <code>api.card.ly/v2</code> sits behind AWS WAF filtering by JA4 TLS fingerprint; Python <code>requests</code> was blocked with a bare 403, so every Cardly call failed and artwork upload reported "Could not get template's base media ID". Cardly-bound HTTP calls now use <code>curl_cffi</code> with <code>impersonate="edge"</code>. GHL calls remain on <code>requests</code>.</li>
+<li><strong>Stripe key save could wipe <code>credentials.json</code>.</strong> <code>save_stripe_key</code> wrote non-atomically and reset to an empty dict when the read failed, producing a credentials file containing only <code>stripe_key_b64</code>. It now backs up a corrupt or unreadable file to <code>.broken_&lt;timestamp&gt;</code> and writes via a temp file + atomic rename, so no other credential is silently lost.</li>
+</ul>
+<h2>v3.1.11 (2026-10-28) — Charge-date fix, Stripe QR slide, bundles SideKick_GC v1.11.0</h2>
+<h3>Bundled</h3>
+<ul>
+<li><strong>SideKick_GC v1.11.0.</strong> The installer now ships SideKick_GC v1.11.0: the GHL Setup Wizard keeps and links field mappings instead of leaving them blank, launch is faster (fewer reads on start-up), the Mandates tab is reworked into two views (Finished plans / No plans ever) with a Balance column, a new <code>--next-charge-date</code> CLI command, and a local mandate history cache. See the SideKick_GC changelog for detail.</li>
+</ul>
+<h3>Added</h3>
+<ul>
+<li><strong>Charge-date fix in the GoCardless dialog.</strong> When silent plan creation fails because the first payment date is earlier than the mandate's <code>next_possible_charge_date</code>, the error dialog now shows the earliest valid date and offers a <strong>Fix</strong> button that moves only the first payment (downpayment) to that date, keeping the remaining payments on their set dates. Fix re-runs plan creation once and falls through to normal PSA injection.</li>
+<li><strong>PayDay dropdown hides dates too soon for Direct Debit.</strong> When the current month is selected in the Payment Calculator, the day-of-month dropdown now hides days inside the 4-working-day BACS lead window (weekends skipped), using the GoCardless mandate's <code>next_possible_charge_date</code> as the source of truth when available (e.g. on 15 Dec, days 1–18 are hidden). Future months show every day, and when the working-day cutoff rolls past the end of the month the picker falls back to next month.</li>
+<li><strong>Stripe payment QR slide.</strong> The fullscreen Display slideshow can show a QR code that opens a Stripe payment link for the first Stripe payment line on the album. Set up in Settings → Display → Stripe Payment (secret key, saved automatically, with a Test Connection button). SideKick checks that ProSelect has a Stripe pay type and says how to add it if not; it never changes ProSelect itself.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Fix replay no longer leaves a duplicate payline.</strong> When the charge-date Fix re-ran plan creation, the album write-back ran in append mode and kept the original first payment alongside the corrected one. The Fix path now clears the GoCardless DD lines in the group before writing the fixed schedule.</li>
+<li><strong>Bump / split-first replays clear the same way.</strong> The DATES_STALE bump-months and split-first retries had the same duplicate-payline risk and now use the same clear-then-write behaviour.</li>
+<li><strong>Auto-prompt "Set Up PayPlan" launched with no mandate.</strong> The post-sync GoCardless prompt's "Set Up PayPlan" branch launched the SideKick_GC GUI without <code>--mandate-id</code>, so its "Create Payment Plan" button failed with "No Mandate" and no plan was created. It now passes the mandate ID through.</li>
+<li><strong>Payment windows could stick open after Schedule Payments.</strong> ProSelect shows the Add Payment / Review Orders dialogs as modals while it is still processing the injected paylines, so a close click could land (button flashed) while the app was too busy to act on it, leaving both windows open. The close sequence now activates each window before clicking and retries for up to 30 seconds with <code>SetControlDelay -1</code>, instead of three short fixed attempts, so the click takes as soon as ProSelect is no longer busy.</li>
+</ul>
+<h2>v3.1.10 (2026-10-21)</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Payment reference on the bank transfer slide.</strong> The Display tab's Bank Transfer Details box gains a <strong>Reference</strong> dropdown under Acc No — Shoot Number, Surname, Date of Shoot, Album Name, Ad hoc, or (none) — plus an ad-hoc text box enabled only while Ad hoc is selected. The reference is resolved live each time the display opens, so it follows the album currently open in ProSelect, and appears as a "Reference" line under the account number. Values are capped at 18 characters to match UK bank reference fields. The resolver lives in <code>Inc_BankRef.ahk</code> with its own test harness (<code>tests/test_bank_reference.ahk</code>).</li>
+<li><strong>Amend / Defer payment-plan flow.</strong> The GoCardless toolbar dialog gains an "Amend / Defer" button (gated by <code>[GoCardless] AmendEnabled</code>). It reconciles the album's DD payment lines against GoCardless's recorded plans and offers a dropdown — Defer by N months, Rebuild plan, Put on Hold, Cancel plan, Recreate as-is (or Restart after Hold when held). Deferrals shift every line by the chosen months and recreate the schedule with each line's explicit date preserved; already-collected instalments are dropped, and when the two schedules disagree the user picks which is correct. Hold/cancel apply <code>gc-on-hold</code> / <code>gc-plan-cancelled</code> GHL tags and keep Payment Status current.</li>
+</ul>
+<ul>
+<li><strong>Amend / Defer toggle in GoCardless settings.</strong> A new on/off slider under Mandate Notifications enables or disables the "Amend / Defer" toolbar button, persisted as <code>[GoCardless] AmendEnabled</code>.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Pay Type defaulted to the wrong method.</strong> The Payment Calculator's Pay Type dropdown pre-selected the first cached method (often "Credit Card"), so a GoCardless plan opened with the wrong type. It now picks the first method containing "GoCardless", "Direct Debit", or "DD" (case-insensitive) via <code>BuildPayTypeList()</code>, falling back to the first item when none match.</li>
+</ul>
+<ul>
+<li><strong>"Gocardles DD" typo in the default pay type.</strong> The <code>Settings_DefaultPayType</code> default was misspelled "Gocardles DD" (missing "s", lowercase "c"). Corrected to "GoCardless DD" in the schema, global default, and INI template.</li>
+</ul>
+<ul>
+<li><strong>Defer flattened dates and skipped a month.</strong> A schedule whose paylines have weekend-adjusted days (21st with occasional 22/23) was falsely split into a deposit + shifted schedule, so deferring jumped a month forward and rebuilt every date from a single day (all 23rd). The split now triggers only on a differing amount, and every payline's explicit date is preserved verbatim.</li>
+<li><strong>Replace dropped overlapping payment lines.</strong> <code>write_psa_payments</code> deduped new lines against the existing block *before* clearing it, so a replace whose dates overlapped the old schedule silently lost those lines. Dedupe is now skipped when clearing the block or the whole method.</li>
+<li><strong>GHL pull failures were invisible.</strong> <code>FetchGHLData</code> (the ProSelect client pull) wrote nothing to the debug log on a failed GHL request, so a user's invalid API key (401) left no diagnostic trail and nothing to auto-upload. Every failure now writes a redacted line to the debug log, and the first 401 in a session auto-runs the scope check so an invalid key is recorded and uploaded.</li>
+<li><strong>Saved credentials could vanish after a truncated write.</strong> <code>SaveGHLCredentials</code> wrote <code>credentials.json</code> by delete-then-append with no backup, so an interrupted write could leave it empty and permanently wipe the GHL API key and GoCardless token. It now writes atomically (temp file + rename) and a new <code>CheckCredentialsHealth()</code> restores the file from <code>.lastgood</code> on launch. The Python credential readers (<code>cardly_send_card</code>, <code>upload_ghl_media</code>, <code>build_ghl_production_pipeline</code>) now read <code>%APPDATA%\SideKick_PS</code> first, so a stale install-folder copy can no longer shadow the saved key.</li>
+</ul>
+<h2>v3.1.5 (2026-09-25)</h2>
+<h3>Improved</h3>
+<ul>
+<li><strong>One-click Quick Publish.</strong> The dev Quick Publish button now bumps the patch version automatically, rolls this changelog, tags the release, and publishes it to GitHub — no manual version edit or changelog step first.</li>
+</ul>
+<h2>v3.1.3 (2026-09-09) — Verified payment-window close before album reload</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Toolbar buttons doing nothing after ProSelect starts.</strong> When the script was started before ProSelect (e.g. login autostart), it stayed unelevated while ProSelect ran elevated, so Windows UIPI silently dropped all injected keystrokes into ProSelect — menu-driven toolbar buttons (Sort, Review Order, Quick Print, Print/PDF) did nothing and dropdown menus never opened, until the script was restarted while ProSelect was running. The script now watches for ProSelect and relaunches itself elevated the moment ProSelect appears.</li>
+</ul>
+<ul>
+<li><strong>Add Payment / Review Orders windows blocking reload.</strong> After writing new payment lines directly into the .psa, ProSelect's "Add Payment" (Cancel or Close, depending on whether a payline entry was in progress) and "Review Orders" windows sometimes stayed open, causing <code>openAlbum</code> to fail repeatedly with "Application Busy" and leaving the album stale with the new payments invisible until the file was manually closed and reopened. Closing now clicks the real Cancel/Close button on each window and verifies with <code>WinWaitClose</code> that it actually closed before the reload is attempted, instead of blindly sending Escape on a fixed timer.</li>
+</ul>
+<h2>v3.1.2 (2026-09-08) — Self-healing GHL credentials + single Gist upload path</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Stale API key shadowing.</strong> A <code>credentials.json</code> saved next to the app could shadow the key saved in Settings (<code>%APPDATA%</code>), so GHL kept reporting "API Key Invalid" even after a fresh key was pasted. Settings now wins, and the stale install-folder copy is archived automatically (<code>.stale-&lt;timestamp&gt;</code>).</li>
+<li><strong>Log upload 401.</strong> "Send Logs" failed with "Upload Failed - 401 Bad credentials" because the app embedded a second Gist token that GitHub had revoked. All uploads now go through the SideKick CLI's verified token — one token, one code path (<code>sync-invoice --upload-logs</code>).</li>
+</ul>
+<h3>Improved</h3>
+<ul>
+<li><strong>Rejected-key fingerprint.</strong> When the GHL permission test rejects a key, the popup now shows the rejected key's fingerprint (<code>pit-...XXXX</code>), making a stale key instantly recognisable.</li>
+<li><strong>Build guard.</strong> The build aborts automatically if GitHub has revoked the log-upload token.</li>
+</ul>
+<h2>v3.0.34 (2026-09-05) — Invoice sync silent-failure fix</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Invoice sync no longer reports success when no GHL invoice is created.</strong> <code>create_ghl_invoice()</code> returned <code>None</code> for orders with no payment lines, no product items, or no invoice items, and HTTP/network errors were recorded but never flipped the overall success flag — so the toolbar showed "Sync Complete" with no invoice behind it. All three skip cases now return an explicit failure dict, and <code>_process_sync</code> propagates any invoice failure into the overall result, showing "Sync Failed" with the reason.</li>
+</ul>
+<h2>v3.0.33 (2026-09-04) — Lead Flow mirror (Phase A) + credential fix</h2>
+<h3>Improvements</h3>
+<ul>
+<li><strong>New "Lead Flow" tab in Settings</strong> for mirroring invoice syncs to a second, separate GHL account (Lead Flow). Holds the secondary Location ID, API key (stored in <code>credentials.json</code> alongside the primary key), a <strong>Test</strong> button that distinguishes an invalid key (401) from a key without access to the location (403), a mirror-tag selector fed from the master GHL tag list, and two toggles: <strong>Enable mirror</strong> and <strong>Totals only</strong> (off = detailed product lines from ProSelect; on = single sale + payment totals).</li>
+<li><strong>Mirror tag filter wired into the sync flow.</strong> After a successful invoice sync, SideKick checks the master-GHL contact for the configured mirror tag and logs the Lead Flow mirror outcome. The mirror write itself lands in Phase B (pending the Lead Flow account API key).</li>
+<li><strong>"Lead Flow ID" contact custom field</strong> created in the master GHL location and registered in the sync config. It will hold the Lead Flow location/contact ID and doubles as the "is a Lead Flow client" flag.</li>
+<li><strong>Lead Flow ID field selector.</strong> The Lead Flow tab has a dropdown listing the master GHL contact custom fields (with a refresh button), so the field used to store the Lead Flow ID is user-selectable instead of hard-coded. The chosen field name is saved to <code>[GHL] LeadFlowIDField</code> and resolved to its field ID at sync time (falling back to the default field).</li>
+<li><strong>Credentials writer hardened.</strong> Settings save now writes the full credential set (GoCardless token, Cardly fields, Gist token, secondary key/location) instead of truncating <code>credentials.json</code>.</li>
+</ul>
+<h2>v3.0.32 (2026-08-28) — GoCardless token fix</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>GoCardless API token no longer appears missing after an update.</strong> The credential lookup was preferring an empty <code>%APPDATA%\SideKick_GC\credentials.json</code> over the legacy <code>%APPDATA%\SideKick_PS\credentials.json</code> where existing users' tokens live. <code>load_config</code> now falls back to the legacy stores when the primary store has no token, so the token is found again without re-entry.</li>
+</ul>
+<ul>
+<li><strong>Payments now appear in the album after clicking "Schedule Payments".</strong> The ProSelect payment dialog is now closed before the album reload, so the reload no longer fails with "Application Busy" and the new payment lines show up.</li>
+</ul>
+<h2>v3.0.31 (2026-08-28) — Update channel moved to public releases repo</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>Downloads and auto-updates restored after the source repo went private.</strong> The git-leak remediation made <code>GuyMayer/SideKick_PS</code> private, which broke the public release URLs (404). The release channel now lives in a public <code>GuyMayer/SideKick_PS-Releases</code> repo holding only <code>version.json</code>, <code>CHANGELOG.md</code>, and the installer asset. Auto-updater, downloader, and all fallback links point at the public repo. Source repo stays private.</li>
+</ul>
+<h2>Unreleased (2026-08-23) — PSA payment-line date ordering</h2>
+<h3>Improvements</h3>
+<ul>
+<li><strong><code>write_psa_payments.py</code> always date-orders the payments block</strong>: every write pass re-sorts ALL payment lines in the target order group by date (earliest first) — entering an earlier-dated payment later no longer needs manual delete/reorder in ProSelect. Backs the album up (<code>.bak</code>) before writing and aborts if the line count changes during the sort.</li>
+</ul>
+<h2>Unreleased (2026-08-18) — DSA audit refactor wave</h2>
+<p>Twelve findings from the automated DSA audit (2026-08-18), implemented</p>
+<p>test-first with per-fix commits (<code>ee88587</code>…<code>fc589a5</code>). Mostly internal</p>
+<p>restructuring; several latent bugs fixed along the way.</p>
+<h3>Refactoring</h3>
+<ul>
+<li><strong>Settings schema (F1)</strong>: <code>LoadSettings</code>/<code>SaveSettings</code> now iterate a declarative schema (<code>Inc_SettingsSchema.ahk</code>) instead of hand-paired IniRead/IniWrite lists — load/save can no longer drift apart.</li>
+<li><strong>Opportunity order fields (F2)</strong>: <code>_build_opportunity_order_fields()</code> replaces the duplicated payment-summary + product-text logic in the two opportunity sync paths.</li>
+<li><strong>Unified INI loader (F3)</strong>: single cached <code>_load_ini_config()</code>; all four config readers now resolve the same INI file.</li>
+<li><strong>PSA thumbnail loading (F4)</strong>: shared <code>_parse_psa_image_list</code>, <code>_build_psa_source_paths</code>, <code>_extract_psa_thumbs</code> helpers in <code>cardly_preview_gui.py</code>; each load mode is now a thin wrapper.</li>
+<li><strong>Cardly recipient model (F5)</strong>: one canonical internal recipient schema + <code>to_cardly_recipient()</code> translation, used by both send paths.</li>
+<li><strong>GHL stage vocabulary (F6)</strong>: stage and hold-reason strings imported as constants instead of hardcoded variants.</li>
+<li><strong>Shared <code>psa_order</code> module (F7)</strong>: OrderList read/decode + client/payment field parsing centralized; five CLI scripts rewired with byte-identical golden output.</li>
+<li><strong>Build cache removal (F8)</strong>: <code>$ForceRebuild</code> defaulted to <code>$true</code>, making the whole cache layer unreachable — removed.</li>
+<li><strong>Version single source (F9)</strong>: <code>build_and_archive.ps1</code> reads <code>version.json</code> when <code>-Version</code> is omitted and syncs it when given; <code>run_build.bat</code> no longer hardcodes the version.</li>
+<li><strong>Shared <code>ghl_media</code> module (F10)</strong>: folder lookup/create + upload in one module; <code>upload_file</code> now resolves <code>folder_name</code> to <code>parentId</code>.</li>
+<li><strong>PaymentBlockEditor (F11)</strong>: payment-block locate/create/insert/attribute updates encapsulated; behavior pinned by byte-exact tests.</li>
+<li><strong>Toolbar button registry (F12)</strong>: <code>Inc_ToolbarButtons.ahk</code> is the single source for button visibility/count/sections in <code>CreateFloatingToolbar</code>.</li>
+</ul>
+<h3>Bug Fixes found during the refactor</h3>
+<ul>
+<li><strong>Cardly addresses were never sanitised</strong>: <code>sanitize_recipient</code> checked internal keys (<code>address1</code>, <code>state</code>) after the dict was already translated to Cardly keys (<code>address</code>, <code>region</code>) — streets and regions shipped un-title-cased. Sanitisation now runs before translation (F5).</li>
+<li><strong>Supplier sync set an invalid GHL stage</strong>: <code>"Ready To Collect"</code> vs the live pipeline's <code>"Ready for Collection"</code>, and hold-reason casing mismatched the defined option (F6).</li>
+<li><strong>App version showed "Unknown" in Python tools</strong>: <code>version.json</code> had a UTF-8 BOM and trailing JSON garbage, breaking <code>json.load</code> in <code>sync_ps_invoice.py</code> (F9).</li>
+<li><strong><code>upload_file(folder_name=…)</code> silently ignored its folder</strong> (F10).</li>
+<li><strong>Toolbar width estimate drifted</strong>: the count included LightBlue when not installed and omitted the Production button entirely (F12).</li>
+<li><strong>PSA "all thumbnails" mode crashed</strong> on a missing local <code>sqlite3</code> import and silently fell back to folder scanning (F4).</li>
+<li><strong>License validation ran on every launch</strong>: <code>Updates/LastCheckDate</code> was saved but never loaded, resetting the 7-day gate (F1).</li>
+</ul>
+<h2>v3.0.30 (2026-08-03)</h2>
+<h3>Bug Fixes (v3.0.30)</h3>
+<ul>
+<li><strong>Phone number format causing GHL invoice 422 rejection</strong>: Local-format phone numbers (e.g. UK <code>07948…</code>, US <code>212-555…</code>) were sent raw to the GHL invoice API which requires E.164 format (<code>+447948…</code>). GHL returned 422 and the invoice was silently not created. Fixed: phone numbers are now normalised to E.164 before being sent. Strips spaces, dashes, dots, and parentheses; converts <code>00</code> prefix to <code>+</code>; prefixes local numbers with the country dialling code.</li>
+<li><strong>Country code auto-detected from Windows locale</strong>: No configuration needed. The Windows <code>GetUserGeoID</code> / <code>GetGeoInfoW</code> API returns the user's country (e.g. <code>GB</code>, <code>US</code>) which is mapped to its ITU-T dialling code (<code>+44</code>, <code>+1</code>). Override with <code>[Settings] PhoneCountryCode=+1</code> in <code>SideKick_PS.ini</code> if needed. Numbers already in E.164 format pass through unchanged.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.29 (2026-08-01)</h2>
+<h3>Bug Fixes (v3.0.29)</h3>
+<ul>
+<li><strong>GHL invoice not created for phone-only contacts</strong>: Contacts without an email address were silently blocked from having a GHL invoice created. The email field is optional in the GHL API — only <code>id</code>, <code>name</code> and optionally <code>phoneNo</code> are required. Fixed: email absence is now logged as info and the invoice proceeds. <code>email</code> is conditionally included in the payload only when present.</li>
+<li><strong>Webhook not firing on re-syncs / order updates</strong>: The <code>--update-invoice</code> code path had no webhook call, so clients whose orders were updated (rather than created fresh) never triggered a webhook POST. Fixed: webhook now fires on successful invoice updates using the same guards as the new-sync path.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.27 (2026-07-29)</h2>
+<h3>Improved (v3.0.27)</h3>
+<ul>
+<li><strong>Order Webhook diagnostics</strong>: When <strong>Debug Logging</strong> is enabled, the order sync webhook now logs full request and response detail to the standard <code>sync_debug_*.log</code> file (same file that gets auto-uploaded to Gist when <strong>Auto-send activity logs</strong> is on). Captures per attempt:</li>
+<li>Request: URL, method, contact ID, order ID, total, currency, GHL invoice/opportunity IDs, item count, auth header presence, full JSON payload</li>
+<li>Response (success or error): HTTP status code, reason phrase, elapsed ms, response URL, body (up to 2000 chars), Content-Type, Server, Content-Length</li>
+<li>Timeouts, connection errors, and unhandled exceptions logged with error type, message, and traceback</li>
+<li>Gated by the existing <code>DebugLogging</code> INI setting — nothing logged when debug mode is off</li>
+<li><strong>Order Webhook error visibility</strong>: When the webhook receiver returns a 4xx or 5xx HTTP response, SideKick now prints three info-only <code>[WEBHOOK] ⚠</code> lines to stdout (visible in the sync progress window):</li>
+<li>Status code + reason + elapsed time (e.g. <code>⚠ Server returned 500 Internal Server Error (245ms)</code>)</li>
+<li>First line of the server's error message body (up to 120 chars)</li>
+<li>Reassurance that the GHL invoice sync succeeded and only the webhook receiver failed (non-blocking)</li>
+<li>Does not interrupt the workflow — no modal dialog, no dismissal required</li>
+</ul>
+<p>---</p>
+<h2>v3.0.26 (2026-07-28)</h2>
+<h3>New (v3.0.26)</h3>
+<ul>
+<li><strong>Order Sync Webhook (universal)</strong>: SideKick_PS can now fire a fire-and-forget HTTP POST to a configurable webhook URL after every successful ProSelect invoice sync to GHL. The payload includes contact ID, order ID (<code>PS-{shoot_no}</code>), order total, currency, line items, and the GHL invoice/opportunity IDs. Configurable in <strong>Settings → GHL Integration → Order Sync Webhook</strong>. Leave blank to disable (default).</li>
+<li>Designed for pushing orders into QuickBooks, Zapier, Make, n8n, or any custom receiver.</li>
+<li>Fires on both single-order syncs and batch month-sync runs (0.5s spacing between POSTs in batch mode to protect downstream API rate limits).</li>
+<li>Skips no-sale orders (£0 total) so they don't generate empty invoices downstream.</li>
+<li>Receiver deduplication by <code>orderId</code> is assumed — safe to retry.</li>
+<li>Failures never block the sync; warnings print to console and debug log only.</li>
+<li>Currency auto-read from <code>[GoCardless] Currency</code> (default <code>GBP</code>).</li>
+<li>Optional <code>[GHL] OrderSyncAuthToken</code> for receivers requiring <code>Authorization: Bearer &lt;token&gt;</code>.</li>
+</ul>
+<h3>Improved (v3.0.26)</h3>
+<ul>
+<li><strong>Payment Calculator duration presets</strong>: Added <strong>6</strong>, <strong>12</strong>, <strong>18</strong>, and <strong>24</strong> buttons under <strong>No. Payments</strong>. Each button fills the payment count for that duration using the selected recurrence (Monthly, Weekly, Bi-Weekly, or 4-Weekly), then recalculates the instalment amount.</li>
+<li><strong>Schedule Payments progress overlay</strong>: Clicking "✓ Schedule Payments" now shows a dark progress popup ("Scheduling payments…") and disables all action buttons to prevent accidental double-clicks during PSA writes + script reload. Buttons re-enable automatically on validation errors so the user can correct and retry.</li>
+<li><strong>Settings GUI 20% taller</strong>: Window grew from <code>h750</code> to <code>h900</code> to give the GHL Integration tab room to breathe and accommodate the new webhook field without crowding. All five content panels (General, GHL, Hotkeys, File Management, License) scaled to match. Sidebar, content background, and bottom button bar all repositioned cleanly.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.23 (2026-07-21)</h2>
+<h3>New (v3.0.23)</h3>
+<ul>
+<li><strong>GoCardless stale-date recovery option - Start From Next Available Date</strong>: When a plan is created late and original dates are now stale, the dialog now offers a new option to start from the next GoCardless-valid date and shift the full schedule forward together.</li>
+</ul>
+<h3>Bug Fixes (v3.0.23)</h3>
+<ul>
+<li><strong>Stale-date replay only deferred by one month</strong>: The stale-date flow previously hard-coded <code>--bump-months 1</code>. It now computes the minimum whole-month shift needed from the original first payment date to reach the GoCardless lead-time cutoff before replaying the schedule.</li>
+<li><strong>GoCardless-adjusted paylines not persisted to SideKick payment state</strong>: After a stale-date adjustment, the in-memory/INI payment lines could remain out of sync with the newly created GoCardless schedule. The flow now updates <code>[PaymentLines] PaymentLine.N</code> and matching <code>[Payments]</code> keys so save/update/load routines use the adjusted dates consistently.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.22 (2026-06-20)</h2>
+<h3>New (v3.0.22)</h3>
+<ul>
+<li><strong>Multi-order support — Order Picker dialog</strong>: Albums with more than one order group now show a <code>DarkOrderPicker</code> dropdown listing all orders (e.g. <code>Order 1 — Sonia Field (£540.00)</code>) and defaulting to the latest order. Replaces the previous multi-button <code>DarkMsgBox</code> pattern. Applies to both the GoCardless and Invoice toolbar flows.</li>
+<li><strong>Order totals in picker</strong>: <code>detect_psa_group.py</code> AMBIGUOUS output now includes the order balance as a third field per group (<code>id|name|total</code>). The picker label and the PayPlan Calculator hotkey button both display <code>(£XXX.XX)</code> alongside the order name.</li>
+</ul>
+<h3>Bug Fixes (v3.0.22)</h3>
+<ul>
+<li><strong>GoCardless mandate lookup pagination</strong>: <code>_find_customer_by_email()</code> and <code>_find_customers_by_name()</code> now cursor-paginate through all customers. Previously only the first 50 results were searched, causing "mandate not found" for customers beyond page 1. The <code>email=</code> and <code>per_page=</code> query params are both rejected by this GoCardless account and have been removed.</li>
+<li><strong>Replace PayPlan guard</strong>: When the user selects any order beyond Order 1 in the GoCardless flow, <code>Replace PayPlan</code> is automatically overridden to <code>Add PayPlan</code> to prevent cancelling the shared mandate's existing plan.</li>
+</ul>
+<h3>Improved (v3.0.22)</h3>
+<ul>
+<li><strong>Mandate Active dialog — payment progress</strong>: Plan info now shows <code>6/6 complete</code> or <code>3/6 paid</code> instead of just the plan name and amount, giving a clearer picture of payment status without opening the GoCardless dashboard.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.21 (2026-05-29)</h2>
+<h3>Bug Fixes (v3.0.21)</h3>
+<ul>
+<li><strong>GC interval detection</strong>: <code>_infer_interval_days()</code> tolerance tightened from <code>&lt;= 3</code> to <code>&lt;= 1</code>. Monthly payment gaps of 30–31 days no longer falsely match as 28-day (4-weekly), preventing GoCardless schedules from drifting off the chosen day-of-month.</li>
+<li><strong>GC stray one-off payment</strong>: Removed amount check from <code>needs_split</code> logic. Rounding-adjusted first payments (e.g. £180.72 vs £180.58) no longer trigger a split into a standalone one-off + truncated schedule.</li>
+<li><strong>GC stale date false positive</strong>: <code>_paylines_need_bump()</code> changed <code>&lt;=</code> to <code>&lt;</code>. Payment dates exactly 4 calendar days away (the minimum GC allows) are no longer flagged as stale.</li>
+<li><strong>Existing PayPlan detection</strong>: Now only counts GoCardless DD payments when checking for an existing plan — credit card deposits and other methods no longer trigger the Replace/Add dialog.</li>
+</ul>
+<h3>New (v3.0.21)</h3>
+<ul>
+<li><strong>PSA pay period metadata</strong>: <code>write_psa_payments.py</code> now writes the Payment Calculator's Recurring selection (<code>--meta recurring:Monthly</code>) and chosen day (<code>--meta pay_day:28th</code>) to <code>sk_ps_meta</code> table in the PSA. Enables forensic audit of intent vs actual dates.</li>
+<li><strong>Pay 1st ASAP option</strong>: When GC dates are stale, a new button splits the first payment as a one-off (GC picks earliest valid date) and creates an instalment schedule for the rest on their original dates. Added <code>--split-first-asap</code> CLI arg and <code>_GetEarliestGCDate()</code> helper.</li>
+<li><strong><code>_GetEarliestGCDate()</code></strong>: Returns today + 4 days in dd/MM/yyyy format for display in stale-date dialog.</li>
+</ul>
+<h3>Improved (v3.0.21)</h3>
+<ul>
+<li>Meta values space-sanitised (spaces → hyphens) to survive shell argument splitting during PSA writes.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.20 (2026-04-25)</h2>
+<h3>Bug Fixes (v3.0.20)</h3>
+<ul>
+<li><strong>Supplier status SSH query fix</strong>: Remote DB query now passes the Python script via stdin (<code>python3 -</code>) instead of <code>python3 -c</code>, fixing a Windows SSH issue where multi-line scripts were broken into separate shell commands and failed silently.</li>
+<li><strong>openclaw backfill pagination</strong>: <code>backfill.js</code> <code>searchMessagesKQL()</code> was hard-capped at 25 results per folder due to <code>Math.min(top, 25)</code>. Now paginates using a <code>from</code> offset loop, fetching up to 200 emails per folder (300 total found vs 150 before).</li>
+<li><strong>openclaw Loxley multi-shoot parsing</strong>: <code>parser.js</code> now matches bare shoot numbers (<code>P26028P</code>) and name-only refs from multi-shoot order emails like <code>P26024p - P26025p - P26028P</code>. Previously only matched the <code>P26028P_LastName</code> format, causing multi-shoot orders to produce garbage job_refs.</li>
+<li><strong>Supplier DB cleanup</strong>: Removed garbage records with non-shoot job_refs (e.g. <code>"order value"</code>, <code>"Order Reference"</code>) left by the previous broken parser.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.19 (2026-04-25)</h2>
+<h3>New Features (v3.0.19)</h3>
+<ul>
+<li><strong>GHL Client Lookup — PSA file fallback</strong>: When the open ProSelect album has no GHL client ID in its name, the lookup now reads the <code>.psa</code> file to extract the client's first name, last name, shoot number, and email. It searches GHL by email first, then shoot number, then full name before falling back to the Chrome scan dialog.</li>
+<li><strong>GHL Client Lookup — title fallback</strong>: If the PSA file cannot be read, the shoot number and last name are parsed directly from the ProSelect window title (e.g. <code>P25097P_Field</code>) and used for GHL search.</li>
+<li><strong>Check Shoot Status — auto GHL lookup</strong>: If the open album has no GHL client ID in its name, Check Shoot Status now automatically triggers the GHL Client Lookup flow first, then continues with the status check.</li>
+<li><strong>Check Shoot Status — simplified job ref derivation</strong>: Job ref is now derived purely from the (possibly just-updated) ProSelect window title, removing the redundant PSA filename parse.</li>
+<li><strong>Check Shoot Status icon</strong>: Updated to a clipboard-check icon across all three icon fonts (Phosphor / Font Awesome / Segoe) to better represent quality control.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.18 (2026-04-24)</h2>
+<h3>New Features (v3.0.18)</h3>
+<ul>
+<li><strong>Force re-evaluate opportunity stage</strong> (Batch Actions): New checkbox passes <code>--batch-force-opp-stage</code> to the Python sync. When ticked, already-synced shoots (those with PSA sync metadata) are no longer skipped for the opportunity move — their stage is re-evaluated from the archive and updated in GHL. Invoice creation is still skipped for those shoots.</li>
+<li><strong>No Sale pipeline stage routing</strong>: Shoots where the ProSelect order total is £0 are now automatically routed to the <code>No Sale</code> stage in the Boudoir Production Pipeline instead of <code>New Order</code>. Applies to both new opportunity creation and moves of existing opportunities. Genuine no-sales (client attended, bought nothing) stay in No Sale on subsequent syncs.</li>
+</ul>
+<h3>Fixes (v3.0.18)</h3>
+<ul>
+<li><strong>Duplicate invoice dialog showed amount ÷ 100</strong>: <code>check_existing_invoice</code> was dividing GHL invoice totals by 100 when <code>&gt; 1000</code>, based on a stale assumption that the API returned pence. GHL invoice API returns pounds — division removed from <code>total</code>, <code>amount_due</code>, <code>amount_paid</code>, <code>amountPaid</code> (update path), and <code>amountDue</code> (final state re-fetch).</li>
+<li><strong>DateTime pickers not hidden on tab switch</strong>: <code>GenBatchMonthFrom</code>, <code>GenBatchMonthTo</code>, <code>GenBatchFromLabel</code>, and <code>GenBatchToLabel</code> were missing from <code>ShowSettingsTab</code>'s hide/show lists (replaced the old stale <code>GenBatchMonthLabel</code> / <code>GenBatchMonthPicker</code> references). Pickers now correctly hide when switching away from the General tab.</li>
+<li><strong>Stage name Compleate → Complete</strong>: Renamed <code>PRODUCTION_COMPLETE_STAGE</code> constant to <code>'Complete'</code>. Alias list updated to accept both <code>'compleate'</code> and <code>'complete'</code> so older PSA archive folders with the old spelling still resolve correctly.</li>
+<li><strong>No Sale routing used wrong signal</strong>: The initial implementation routed to No Sale when <code>payments_count == 0</code> (no payment transaction records), which incorrectly caught clients with a real order value but no payment entered yet. Changed to <code>order_total &lt;= 0</code> — only genuine £0 orders go to No Sale.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.17 (2026-04-22)</h2>
+<h3>New Features (v3.0.17)</h3>
+<ul>
+<li><strong>Batch sync date range</strong> (Settings → General → Batch Actions): The single "Month to process" picker has been replaced with a <strong>From / To</strong> pair. Selecting a range (e.g. January–March) chains one generate-XML + one Python sync call per month using <code>&amp;&amp;</code>, so any month failure halts the rest. Single-month behaviour is identical to before. The chosen range is persisted to <code>[Batch] MonthDateTo</code> in the INI file and validated on launch (From &gt; To shows an error).</li>
+</ul>
+<h3>Fixes (v3.0.17)</h3>
+<ul>
+<li><strong>GHL invoice 400 when discount exceeds items total</strong>: If a ProSelect order contains a discount or credit that is larger than the sum of all line items (e.g. a standalone £200 voucher with £0 product lines), GHL rejected the invoice payload with *"Invoice total amount must be greater than or equal to 0"*. The discount is now capped to the items total before being sent; a <code>[WARN]</code> line is written to the sync log when capping occurs. Applied to both the create and update invoice paths in <code>sync_ps_invoice.py</code>.</li>
+<li><strong>GHL opportunity tags 422 — missing required fields</strong>: The PUT <code>/opportunities/{id}</code> payload was built with only <code>tags</code> and <code>monetaryValue</code>, omitting <code>name</code> and <code>status</code> which the GHL v2 API treats as required. The call returned 422 with a response body that was not visible in logs. Fixed: <code>name</code> is now always included (fallback chain: <code>name</code> → <code>title</code> → <code>"Opportunity {id}"</code>), <code>status</code> defaults to <code>open</code> if absent, and the 422 response body is now written to the error log file.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.16 (2026-04-18)</h2>
+<h3>Fixes (v3.0.16)</h3>
+<ul>
+<li><strong>GHL contact/opp tag refresh overwrites unsaved selection</strong>: Clicking 🔄 in the Settings GHL tab to refresh tags from GHL was silently reverting the ComboBox back to the previously-saved INI value. All four refresh handlers (<code>RefreshGHLTags</code>, <code>RefreshGHLTagsSilent</code>, <code>RefreshGHLOppTags</code>, <code>RefreshGHLOppTagsSilent</code>) were reading <code>Settings_GHLTags</code> / <code>Settings_GHLOppTags</code> globals instead of the live ComboBox state, so whatever tag the user had just selected was lost. Fixed by using <code>GuiControlGet</code> to read the current ComboBox value before rebuilding the list.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.15 (2026-04-17)</h2>
+<h3>Fixes (v3.0.15)</h3>
+<ul>
+<li><strong>GHL invoice unit-price double-multiplication</strong>: <code>Extended_Price</code> in the ProSelect XML is a line total (unit × qty). The code was passing it directly to GHL as the unit <code>amount</code> field, so GHL multiplied by qty a second time — e.g. qty 21 × £2,310 = £48,510 instead of £2,310. Fixed by dividing back to the true unit price before building the GHL line item.</li>
+<li><strong>LB icon visible on wrong settings tab</strong>: The Light Blue icon and label in the Toolbar Shortcuts settings panel were missing from both the hide-all sweep and the Shortcuts show block in <code>ShowSettingsTab</code>, causing them to remain visible after switching to any other tab.</li>
+</ul>
+<h3>New Features (v3.0.15)</h3>
+<ul>
+<li><strong>Skip £0 paired extras toggle</strong> (Settings → GHL): New toggle (default ON) that removes zero-price accessory lines (mats, frames, etc.) from GHL invoices when they share the same ProSelect Item ID as a priced parent line. Standalone £0 items are kept. Applies to new invoice, replace, and update flows.</li>
+<li><strong>LB toolbar button hidden when LightBlue is not installed</strong>: At startup SideKick_PS now detects whether LightBlue is installed (installed exe or sibling dev path). If not found, the LB toolbar button is not created and the LB row is hidden in the Toolbar Shortcuts settings tab.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.14 (2026-04-16)</h2>
+<h3>Fixes (v3.0.14)</h3>
+<ul>
+<li><strong>Menu delay minimum raised to 150ms</strong>: The startup CPU benchmark previously set delays as low as 50ms on fast PCs, which caused toolbar button keystrokes to occasionally miss on fast machines. The calibrated minimum is now 150ms; slow PCs continue to use 200ms. The settings panel colour thresholds and tooltip text have been updated to match.</li>
+<li><strong>Sort button initial state reflects randomised album</strong>: The sort toggle previously initialised as 🔀 (click to randomise), implying the album was in filename order. Because albums are randomised automatically after loading, the button now initialises as 🔤 (click to sort by filename), accurately reflecting the current state from the start of every session.</li>
+</ul>
+<h3>Changed (v3.0.14)</h3>
+<ul>
+<li><strong>Schedule Payments no longer triggers GoCardless setup</strong>: After injecting payment lines into the album, the payment calculator no longer attempts to look up a mandate or create a GoCardless plan automatically. The success dialog now prompts the user to click the <strong>GoCardless toolbar button</strong> to set up the Direct Debit, keeping the two workflows clearly separate.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.12 (2026-03-24)</h2>
+<h3>Fixes (v3.0.12)</h3>
+<ul>
+<li><strong>Replace PayPlan not cancelling old plan</strong>: When the user clicked "Replace PayPlan", the <code>--cancel-plans</code> command ran but on <code>ERROR|</code> the code only showed a warning and continued to create the new plan — leaving both the old plan (e.g. Mirror) and the new one active on GoCardless. All four cancel-then-create paths (<code>Toolbar_GoCardless</code>, name-fallback, <code>GC_SearchMandate</code> in <code>SideKick_PS.ahk</code>, and <code>UpdatePS</code> in <code>Inc_Hotkeys.ahk</code>) now <code>return</code> immediately on cancel failure and also verify the result is <code>SUCCESS|</code> before proceeding.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.11 (2026-03-24)</h2>
+<h3>Fixes (v3.0.11)</h3>
+<ul>
+<li><strong>Sale completion GoCardless prompt "Could not find client email"</strong>: The <code>UpdatePS</code> label's GoCardless section only checked two sources for the client email — the <code>GHL_ContactData</code> cache and <code>getAlbumData</code> XML email attribute — both of which can be empty when the album was opened without a prior GHL fetch. Now uses the same robust 3-tier fallback as <code>Toolbar_GoCardless:</code>: window title parsing for GHL contact ID (15+ alphanumeric segments) → PSA filename fallback via <code>SplitPath</code> on <code>GetAlbumPath()</code> → PSA SQLite <code>clientCode</code> and email fields → <code>FetchGHLData()</code> by discovered ID. The resolved <code>GHL_ContactData</code> is also cached so the subsequent <code>GC_ShowPayPlanDialog</code> call inherits it.</li>
+<li><strong>GoCardless pay plan creation duplicated paylines</strong>: <code>GC_ShowPayPlanDialog</code> built the <code>--clear-method</code> argument using <code>resultMethod</code> before that variable was assigned — it was only assigned 6 lines later. The empty <code>--clear-method ""</code> meant <code>write_psa_payments.py</code> never cleared existing GoCardless DD entries before writing the new ones, producing exact duplicates. Fixed by moving the <code>resultMethod</code> extraction (from the result JSON <code>"method"</code> field, with <code>ddPayMethod</code> fallback) above the <code>writeArgs</code> line where it is consumed.</li>
+<li><strong>GoCardless <code>--clear-method</code> removing collected GoCardless deposits</strong>: <code>--clear-method</code> matched by method name only, so a GoCardless DD deposit that was already collected (e.g. an upfront GoCardless payment recorded as "GoCardless DD" in the album) was treated the same as a future scheduled instalment and removed. The clearing logic now also checks each matching payment's <code>jdate</code>: entries with a <strong>past or today</strong> date are preserved (already collected); only entries with a <strong>strictly future</strong> date (upcoming DD plan instalments) are removed. Re-applying a plan never touches any payment that has already been processed.</li>
+<li><strong>GoCardless <code>--clear-method ""</code> wiping all payments when method is empty</strong>: Python's <code>"" in "Credit Card"</code> evaluates to <code>True</code>, so an empty <code>--clear-method</code> argument would match and delete every payment in the album — including any Cash or Credit Card deposit. Added a guard in <code>write_psa_payments.py</code>: if the method string is blank after stripping, clearing is skipped entirely and all existing payments are left intact.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.10 (2026-03-23)</h2>
+<h3>Fixes (v3.0.10)</h3>
+<ul>
+<li><strong>GoCardless payment injection erasing deposit</strong>: <code>write_psa_payments.py</code> was called with <code>--clear</code> which blanket-deleted all payments in the album group before injecting the GoCardless instalment schedule. Because SideKick_GC only returns DD instalment lines (not the original deposit), today's cash/card downpayment was silently removed every time a pay plan was set up. Fixed by replacing <code>--clear</code> with <code>--clear-method "GoCardless DD"</code> — only existing GoCardless DD entries are removed; all other payment methods (cash, card, etc.) are preserved.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.9 (2026-03-19)</h2>
+<h3>Fixes (v3.0.9)</h3>
+<ul>
+<li><strong>GoCardless / Cardly "No Client Found" when Mirror window is active</strong>: <code>WinGetTitle, psTitle, ahk_exe ProSelect.exe</code> can return a ProSelect sub-window title (e.g. "Mirror") instead of the main album window title when that sub-window has focus. The regex extraction then finds no <code>_ID</code> segment and the contact-ID lookup fails entirely. Fixed by adding a fast PSA-filename extraction step (via <code>SplitPath</code> on the <code>GetAlbumPath()</code> result) as the primary fallback in both <code>Toolbar_GoCardless:</code> and <code>Toolbar_Cardly:</code> — the PSA filename already contains the GHL ID and does not depend on the ProSelect window title at all. The slow SQLite <code>&lt;clientCode&gt;</code> lookup is retained as a final fallback. Cardly now also logs <code>albumContactId from psaPath</code> to the debug log.</li>
+</ul>
+<p>---</p>
+<h2>v3.0.8 (2026-03-13)</h2>
+<h3>Fixes (v3.0.8)</h3>
+<ul>
+<li><strong>Cardly PSA path resolved too late</strong>: <code>psaPath</code> was only initialised in the image-folder block, but the client ID SQLite fallback (which runs earlier) had always checked <code>psaPath != ""</code> — that condition was never true, so albums without a GHL ID in their filename could never have their contact resolved from the PSA. <code>GetAlbumPath()</code> via PSConsole is now called before both the <code>albumContactId</code> block and the image-folder block</li>
+<li><strong>Cardly image folder \u2014 PSConsole promoted to primary source</strong>: ProSelect's window title contains only a filename, not a full path, so <code>psaPath := albumMatch1</code> then <code>FileExist()</code> immediately failed. PSConsole <code>getAlbumData</code> is now the primary source; title parsing is kept as a fallback only</li>
+<li><strong>Cardly folder-browse default folder</strong>: When no image folder is auto-detected the <code>FileSelectFolder</code> dialog now opens pre-navigated to the album directory (derived from PSA path or PSConsole) rather than the system root</li>
+</ul>
+<h3>New Features (v3.0.8)</h3>
+<ul>
+<li><strong>Cardly diagnostic logging</strong>: Every Cardly button press now writes a structured trace to the SideKick debug log — ProSelect title, <code>GetAlbumPath()</code> result, <code>albumContactId</code>, <code>orderExportsDir</code>, shoot number, GHL ID, resolved <code>imageFolder</code>, and <code>noAlbumMode</code> flag</li>
+</ul>
+<p>---</p>
+<h2>v3.0.7 (2026-03-13)</h2>
+<h3>Fixes (v3.0.7)</h3>
+<ul>
+<li><strong>GoCardless stale client data</strong>: <code>Toolbar_GoCardless:</code> was reusing <code>GHL_ContactData</code> from a previous album session without checking whether it matched the current album — if you clicked the GoCardless button after switching clients, it either used the wrong mandate or threw "No Client Found". Now always resolves the client ID from the album title / PSA file first, and re-fetches from GHL if the cached contact doesn't match (mirrors the existing Cardly / print path behaviour)</li>
+<li><strong>GoCardless duplicate payment on delayed submission</strong>: When a payment plan was set up in ProSelect but GoCardless submission was delayed by several days, the instalment schedule dates could fall inside the BACS lead-time window, causing a double-charge on the nearest valid date. The CLI now detects stale dates before creating any plan and emits <code>DATES_STALE</code> so SideKick_PS can offer the user a one-month date bump — same amounts, same day-of-month, just one month later (preserving client affordability)</li>
+<li><strong><code>--bump-months N</code> CLI flag (SideKick_GC v1.2.2)</strong>: After user confirms the date bump, SideKick_PS re-submits with shifted paylines and <code>--bump-months 1</code> to bypass the stale-date check on the retry</li>
+</ul>
+<p>---</p>
+<h2>v3.0.6 (2026-03-12)</h2>
+<h3>Fixes (v3.0.6)</h3>
+<ul>
+<li><strong>Print-to-PDF printer not switching</strong>: <code>Control, Choose</code> only updated the visual selection in the print dialog's printer list — replaced with <code>ControlSend {Home}/{Down}</code> keyboard navigation which triggers the dialog's internal WM_NOTIFY so the printer actually changes</li>
+<li><strong>PDF button printing to paper</strong>: Caused by the above — printer was not switching to "Microsoft Print to PDF" before clicking Print</li>
+<li><strong>Print button wrong target</strong>: <code>ControlClick, Button1</code> was hitting "Preferences" instead of Print — replaced with a loop that reads each button's text via <code>ControlGetText</code> and clicks the exact button labelled "&amp;Print"</li>
+<li><strong>Save As filename wrong</strong>: <code>SplitPath</code> was going up two levels from the album folder, picking up a year/date folder name — fixed to use the album folder name directly, with a known-subfolder guard for "Unprocessed" etc.</li>
+<li><strong>Save As text field not populating</strong>: <code>ControlSetText</code> is unreliable in Windows file dialogs — switched to clipboard paste (<code>Ctrl+A</code>, <code>Ctrl+V</code>)</li>
+<li><strong>PDF email wrong template used</strong>: <code>Settings_PDFEmailTemplateID</code> was unconditionally cleared to <code>""</code> in both Settings Apply handlers before re-matching against the cache — if the template cache was empty that session the ID was lost, causing the wrong (or no) template to be sent. Now only re-looked up when the cache is populated; existing saved ID is preserved otherwise</li>
+</ul>
+<p>---</p>
+<h2>v3.0.5 (2026-03-12)</h2>
+<h3>New Features (v3.0.5)</h3>
+<ul>
+<li><strong>Selection-first image loading (Cardly)</strong>: When images are selected in ProSelect, the Cardly preview loads only those selected images instead of the full album — significantly faster startup</li>
+<li><strong>Duplicate card warning (Cardly)</strong>: Clicking Send now checks for cards sent to the same recipient in the last 7 days and shows a confirmation dialog with order details and a link to the Cardly orders page</li>
+<li><strong>GHL note on card send (Cardly)</strong>: A note is automatically added to the GHL contact after a card is successfully sent, including the recipient name and message body</li>
+</ul>
+<h3>Fixes (v3.0.5)</h3>
+<ul>
+<li><strong>False "card sent" toast (Cardly)</strong>: Cancelling the Cardly preview no longer shows a "card sent" system notification — replaced unreliable AHK exit code check with a signal file approach</li>
+</ul>
+<p>---</p>
+<h2>v3.0.4 (2026-03-11)</h2>
+<h3>New Features (v3.0.4)</h3>
+<ul>
+<li><strong>Auto name-fallback for GoCardless</strong>: When the client's email doesn't match a GoCardless customer, SideKick automatically retries by name. If a mandate is found under a different email, a "Same Client?" confirmation dialog shows both GHL and GoCardless details side-by-side — choose Yes to proceed, No to search manually, or Cancel</li>
+<li><strong>Single payment support</strong>: GoCardless DD payments with only 1 payment now use a one-off <code>create_payment</code> instead of an instalment schedule with count=1</li>
+</ul>
+<h3>Fixes (v3.0.4)</h3>
+<ul>
+<li><strong>Name-fallback field trimming</strong>: Pipe-delimited fields from the name-fallback CLI output are now trimmed — fixes empty/corrupted command arguments caused by trailing whitespace</li>
+</ul>
+<h3>SideKick_GC v1.2.1</h3>
+<ul>
+<li><strong>Single payment via <code>create_payment</code></strong>: Silent mode with 1 payline creates a one-off payment instead of an instalment schedule</li>
+<li><strong><code>--check-mandate-by-name</code> output</strong>: Includes customer name and email in the response for the name-fallback confirmation dialog</li>
+</ul>
+<p>---</p>
+<h2>v3.0.3 (2026-03-09)</h2>
+<h3>New Features (v3.0.3)</h3>
+<ul>
+<li><strong>Email PDF toolbar button</strong>: New toolbar button emails invoice PDF to client via GHL email template</li>
+<li><strong>Email PDF settings</strong>: GHL email template selector in Print tab + toggle in Toolbar settings tab</li>
+<li><strong>Email PDF print-then-email flow</strong>: Follows the same Print-to-PDF procedure (print → save → copy) then emails the generated PDF automatically</li>
+</ul>
+<h3>Fixes (v3.0.3)</h3>
+<ul>
+<li><strong>Email PDF template persistence</strong>: Opening/closing Settings no longer wipes the saved PDF email template when the template cache is empty</li>
+<li><strong>Toolbar settings show/hide</strong>: Email PDF toggle now properly hidden/shown when switching settings tabs</li>
+</ul>
+<p>---</p>
+<h2>v3.0.2 (2026-03-09)</h2>
+<h3>New Features (v3.0.2)</h3>
+<ul>
+<li><strong>Silent GoCardless plan creation</strong>: When all payment data is available (mandate + paylines from album), creates the GoCardless instalment schedule silently via CLI — no GUI window opened</li>
+<li><strong>Auto-detect silent mode</strong>: <code>GC_ShowPayPlanDialog</code> reads payment data from the .psa file when PayPlanLine globals are empty (toolbar/search flow), and goes silent when mandate ID and DD paylines are both available</li>
+<li><strong>GoCardless plan cancellation on Replace</strong>: Cancels active instalment schedules, subscriptions, and pending one-off payments on the mandate before creating a new plan</li>
+<li><strong>Replace PayPlan button</strong>: Mandate dialogs show "Replace PayPlan" when existing plans are detected, "Add PayPlan" when none</li>
+</ul>
+<h3>Fixes (v3.0.2)</h3>
+<ul>
+<li><strong>PayPlan .psa injection newline bug</strong>: JSON amount parser now stops at <code>\n</code>/<code>\r</code> and trims whitespace — fixes broken <code>write_psa_payments</code> args from pretty-printed result JSON</li>
+<li><strong>Pending deposit not cancelled</strong>: <code>cancel_mandate_plans</code> now cancels pending one-off payments (deposits) alongside instalment schedules and subscriptions</li>
+</ul>
+<h3>SideKick_GC v1.2.0</h3>
+<ul>
+<li><strong><code>--silent</code> CLI flag</strong>: Create payment plans headlessly — requires <code>--mandate-id</code>, <code>--paylines</code>, <code>--plan-name</code>; writes result file and exits without GUI</li>
+<li><strong><code>--cancel-plans</code> CLI command</strong>: Cancel all active plans on a mandate (subscriptions, instalments, and pending one-off payments)</li>
+<li><strong><code>cancel_mandate_plans()</code> API</strong>: Iterates all plans on a mandate and cancels active ones</li>
+<li><strong><code>cancel_payment()</code> API</strong>: Cancel individual pending payments</li>
+</ul>
+<p>---</p>
+<h2>v3.0.1 (2026-03-09)</h2>
+<h3>New Features (v3.0.1)</h3>
+<ul>
+<li><strong>Multi-client PayPlan group detection</strong>: Automatically targets the correct client in multi-group ProSelect albums by matching the PayPlan balance against each group's order total</li>
+<li><strong>Ambiguous balance prompt</strong>: When multiple groups share the same balance, a dialog lets the user pick the correct client by name</li>
+<li><strong>Existing PayPlan detection</strong>: Checks for existing payments before writing — offers Replace (delete old + write new), Add (append), or Cancel</li>
+<li><strong>PayPlan success dialog</strong>: Shows payment count on success, confirms old plan removal when Replace was used</li>
+</ul>
+<h3>Fixes (v3.0.1)</h3>
+<ul>
+<li><strong>Toolbar multi-monitor positioning</strong>: Toolbar now tracks the last active ProSelect window instead of picking the largest — fixes wrong-monitor placement when multiple PS windows exist</li>
+<li><strong>Toolbar dialog hiding</strong>: Toolbar hides when ProSelect dialogs (Client Setup, Print, etc.) are the active window</li>
+<li><strong>Toolbar drag persistence</strong>: Deferred toolbar rebuild after drag prevents AHK v1 g-label thread blocking on subsequent drags</li>
+<li><strong>Toolbar background sampling</strong>: Uses tracked ProSelect window for correct screen color sampling on multi-monitor setups</li>
+</ul>
+<h3>Improvements (v3.0.1)</h3>
+<ul>
+<li><strong>GoCardless prompt removed</strong>: PayPlan flow now shows a success dialog instead of auto-launching SideKick_GC</li>
+<li><strong>write_psa_payments --clear</strong>: Scoped to target group only in multi-client albums</li>
+<li><strong>read_psa_payments --group N</strong>: Read payments from a specific client group</li>
+</ul>
+<p>---</p>
+<h2>v3.0.0 (2026-03-05)</h2>
+<h3>SideKick_GC v1.1.1 — Unified with SideKick_PS</h3>
+<p>SideKick_GC is now included in the SideKick_PS package. GC can still run as an independent</p>
+<p>standalone application, but from this version onward all GC changes are also tracked here.</p>
+<p>#### New Features</p>
+<ul>
+<li><strong>Close to Tray option</strong>: "Close to system tray" checkbox in GC Settings — when enabled, X hides to system tray; when disabled (default), X minimises to taskbar</li>
+<li><strong>Toast on Mandate Cancellation</strong>: "Show Windows notification on mandate cancellation" checkbox — displays a Windows toast when polling detects bank-cancelled mandates (enabled by default)</li>
+<li><strong>Exit Program button</strong>: Red "⏻ Exit" button in GC Settings to fully quit the application, with a confirmation warning if notification polling is active</li>
+<li><strong>Polling-active exit warning</strong>: Exiting via Settings or tray menu warns if polling is running — reminds that SideKick needs to stay in the background for polling to work</li>
+</ul>
+<p>#### Improvements</p>
+<ul>
+<li><strong>X button behaviour</strong>: Clicking X now minimises to taskbar (or hides to tray if enabled) — the app always stays running</li>
+<li><strong>Desktop Shortcut button</strong>: Renamed with the SideKick_GC app icon instead of emoji</li>
+<li><strong>Smaller checkboxes &amp; radio buttons</strong>: Reduced indicator size and font for a cleaner, more compact look</li>
+<li><strong>Settings layout</strong>: Bottom-justified Desktop Shortcut and Exit buttons on the same row with matching height</li>
+</ul>
+<p>---</p>
+<h2>v2.5.52 (2026-03-04)</h2>
+<h3>New Features (v2.5.52)</h3>
+<ul>
+<li><strong>Cardly Receiving Date</strong>: Schedule card arrival for a specific date — dropdown with ASAP (default), Birthday, Shoot Anniversary, and any date-type GHL custom fields. Cardly calculates dispatch backward from the requested arrival date.</li>
+<li><strong>Cardly no-album mode</strong>: Launch Cardly without a ProSelect album open — skips album-dependent steps and shows a folder picker to select images manually. Requires a GHL client to be loaded first.</li>
+<li><strong>Receiving Date refresh button</strong>: Fetches all date-type custom fields from the GHL contact record and adds them to the dropdown.</li>
+<li><strong>Birthday always visible</strong>: Birthday entry always appears in the Receiving Date dropdown — shows the date from GHL or "Unknown" if not on file.</li>
+<li><strong>Shoot Anniversary</strong>: Session date fields auto-calculate +1 year for the anniversary.</li>
+</ul>
+<h3>Improvements (v2.5.52)</h3>
+<ul>
+<li><strong>Wedding → WD</strong>: Wedding abbreviated to WD in date labels for compact dropdown display.</li>
+<li><strong>Dropdown scroll</strong>: Receiving Date dropdown limited to 6 visible rows with scrollbar for longer lists.</li>
+</ul>
+<h3>Bug Fixes (v2.5.52)</h3>
+<ul>
+<li><strong>Loader animation freeze</strong>: Added <code>SetWinDelay, -1</code> to CardlyLoader — AHK's default 100ms delay on every <code>WinExist()</code> call was blocking the animation thread.</li>
+<li><strong>Loader timer collision</strong>: Merged two separate timers (AnimateBar + CheckDone) into a single <code>Tick</code> timer with <code>Critical</code> flag — exit checks run every 6th tick to keep bar smooth.</li>
+<li><strong>Loader border &amp; encoding</strong>: Added 1px border to loading GUI, removed emoji from title text, saved with UTF-8 BOM for AHK v1 compatibility.</li>
+</ul>
+<h2>v2.5.51 (2026-03-04)</h2>
+<h3>Bug Fixes (v2.5.51)</h3>
+<ul>
+<li><strong>GoCardless RunCmdToFile migration</strong>: All 6 <code>RunCaptureOutput</code> callers (mandate check, connection test, wizard test, billing request, create payment, list plans) switched to proven <code>RunCmdToFile</code> — eliminates the <code>RunCaptureOutput ERROR: 1</code> exception that caused empty output.</li>
+<li><strong>Cardly preview unified CLI</strong>: Cardly button used <code>GetScriptPath</code> which returned the old individual <code>_cpg.exe</code> (missing in unified build). Now uses <code>GetScriptCommand</code> which routes through <code>SideKick_PS_CLI.exe cardly-preview</code>.</li>
+<li><strong>Write PSA payments unified CLI</strong>: Payment Calculator used <code>GetScriptPath</code> + manual <code>cmd /c</code> for <code>write_psa_payments</code>. Now uses <code>GetScriptCommand</code> + <code>RunCmdToFile</code>.</li>
+<li><strong>DevUpdateVersion writes to source</strong>: "Update Version" button was writing <code>version.json</code> to the install folder (<code>Program Files</code>) instead of the source repo (<code>C:\Stash</code>). Same fix applied to QuickPush's <code>SideKick_PS.ahk</code> and <code>version.json</code> updates.</li>
+<li><strong>Build --clean removed</strong>: PyInstaller <code>--clean</code> flag caused a confirmation prompt that blocked automated builds waiting for keypress. Removed from both unified CLI and individual exe builds.</li>
+</ul>
+<h3>New Features (v2.5.51)</h3>
+<ul>
+<li><strong>Cardly loading GUI</strong>: Animated dark-themed progress bar appears immediately on Cardly button press, with status updates at each preparation step (checking ProSelect, reading images, fetching client, loading message, finding exports, building preview, launching). Stays visible with pulsing animation until the PySide6 preview window appears.</li>
+</ul>
+<h3>Improvements (v2.5.51)</h3>
+<ul>
+<li><strong>No console flash</strong>: Cardly preview exe launched with <code>Hide</code> flag and async polling instead of <code>RunWait</code> — eliminates the 2-second console window flash.</li>
+<li><strong>Seamless loading</strong>: Single continuous loading experience from button press to preview window, replacing the old sequence of brief tooltip → console flash → frozen startup.</li>
+</ul>
+<p>---</p>
+<h2>v2.5.47 (2026-03-04)</h2>
+<h3>Bug Fixes (v2.5.47)</h3>
+<ul>
+<li><strong>RunCaptureOutput rewritten</strong>: Used temp <code>.cmd</code> file approach instead of <code>WScript.Shell.Exec(ComSpec /c ...)</code> — fixes empty stdout when the exe path contains spaces (e.g. <code>C:\Program Files (x86)\...</code>). Affected all GoCardless mandate checks, connection tests, and other <code>RunCaptureOutput</code> callers.</li>
+<li><strong>Helper detection for unified build</strong>: Startup helper version check now looks for <code>SideKick_PS_CLI.exe</code> when individual <code>_sps.exe</code> is absent, eliminating the <code>WARNING: sync_ps_invoice helper not found!</code> log entry.</li>
+<li><strong>Update/resync error display</strong>: Error dialog now shows client name, shoot number, email, album, and order total when an update or resync fails (was previously blank).</li>
+<li><strong>Invoice update draft pre-check</strong>: When new total &lt; amount already paid, attempts <code>update_invoice_to_draft()</code> first to bypass GHL payment restrictions. Error message now includes actual amounts.</li>
+</ul>
+<h3>Improvements (v2.5.47)</h3>
+<ul>
+<li><strong>Unified build priority</strong>: Build script now compiles unified CLI exe first; if successful, skips all 13 individual Python exes (faster builds, smaller installer).</li>
+<li><strong>Validation error guidance</strong>: Error dialog shows specific fix instructions when "total may be less than amount paid" — suggests Replace, refund in GHL, or re-export.</li>
+</ul>
+<p>---</p>
+<h2>v2.5.46 (2026-03-04)</h2>
+<h3>New Features (v2.5.46)</h3>
+<ul>
+<li><strong>Invoice Update</strong>: Update an existing GHL invoice's line items and amounts in place via <code>--update-invoice &lt;id&gt;</code>. Preserves recorded payments, records any new past payments not yet in GHL, and replaces future recurring schedules.</li>
+<li><strong>Invoice Resync</strong>: Delete old invoice(s) for a shoot and create a fresh one in a single <code>--resync</code> operation. Aborts safely if provider payments (GoCardless/Stripe) need manual refund.</li>
+<li><strong>Payment-Aware Duplicate Prompt</strong>: When a duplicate invoice is detected, a <code>DarkMsgBox</code> with four buttons replaces the old Yes/No MsgBox:</li>
+<li><strong>Replace</strong> — delete old invoice and resync (default when no payments)</li>
+<li><strong>Update</strong> — update items in place (default when payments exist)</li>
+<li><strong>New</strong> — create another invoice alongside existing</li>
+<li><strong>Cancel</strong> — do nothing</li>
+<li><strong>Shoot-Scoped Deletion</strong>: New <code>delete_shoot_invoices()</code> function targets only invoices matching the shoot number, not all client invoices</li>
+</ul>
+<h3>Improvements (v2.5.46)</h3>
+<ul>
+<li><strong>Duplicate Check <code>amount_paid</code></strong>: <code>check_existing_invoice()</code> now returns <code>amount_paid</code> so AHK can show payment status and choose the right default action</li>
+<li><strong>Update Payment Diffing</strong>: Compares XML past payment total vs GHL <code>amountPaid</code> and only records the difference — no duplicate payment records</li>
+<li><strong>Update Schedule Replacement</strong>: Cancels existing recurring schedules matching the shoot, then creates new ones for remaining future payments (with rounding-in-deposit support)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.45 (2026-03-04)</h2>
+<h3>Bug Fixes (v2.5.45)</h3>
+<ul>
+<li><strong>Stale Mandates 'script not found'</strong>: Fixed <code>gocardless_api script not found</code> error when Stale Mandates GUI is launched via the unified <code>SideKick_PS_CLI.exe</code>. The individual <code>_gca.exe</code> no longer ships — <code>_find_gc_script()</code> now discovers <code>SideKick_PS_CLI.exe</code> and routes GoCardless API calls through the <code>gocardless</code> subcommand automatically. Legacy standalone exe/py fallback preserved for backwards compatibility and dev mode.</li>
+</ul>
+<p>---</p>
+<h2>v2.5.44 (2026-03-04)</h2>
+<h3>New Features (v2.5.44)</h3>
+<ul>
+<li><strong>SideKick_GC Payments Tab</strong>: New "Payments" tab in SideKick_GC for creating single payments and recurring subscriptions — mirrors GoCardless dashboard functionality</li>
+<li><strong>Single Payments via GC</strong>: Create one-off payments against an active mandate with amount, charge date, description, reference, and metadata</li>
+<li><strong>Subscriptions via GC</strong>: Create recurring subscriptions with configurable frequency (weekly/monthly/yearly), interval, day-of-month, and end condition (indefinite / fixed count / end date)</li>
+<li><strong>Inline Name Prefix</strong>: Plan name and subscription name inputs now show the Statement Label prefix inline as a non-editable label — user sees the full bank statement name but can only edit the suffix</li>
+</ul>
+<h3>Improvements (v2.5.44)</h3>
+<ul>
+<li><strong>SideKick_GC v1.1.0</strong>: Subscription API (<code>create_subscription</code>, <code>cancel_subscription</code>), new worker threads, mandate ID forwarding to Payments tab</li>
+<li><strong>Python Package v1.1.0</strong>: <code>sidekick_ps</code> package version bumped to 1.1.0</li>
+</ul>
+<p>---</p>
+<h2>v2.5.43 (2026-03-02)</h2>
+<h3>New Features (v2.5.43)</h3>
+<ul>
+<li><strong>Stale Mandates Qt6 GUI</strong>: New standalone PySide6 dark-themed window for finding and cancelling expired GoCardless mandates. Sortable table with checkboxes, last payment date, total collected, customer name, email, and mandate ID. Batch cancel with two-stage safety warnings (irreversible). Singleton — prevents duplicate windows.</li>
+<li><strong>Stale Mandates Button</strong>: New button in GoCardless settings panel launches the Qt6 GUI</li>
+<li><strong>Toolbar Auto-Scale</strong>: New checkbox in Toolbar settings auto-links toolbar size to ProSelect window width using <code>psW / (1920 × DPI_Scale)</code> with 5% quantization and 800ms cooldown</li>
+<li><strong>Toolbar Manual Scale</strong>: New dropdown (50%–100%) for manually sizing the toolbar on smaller screens</li>
+</ul>
+<h3>Improvements (v2.5.43)</h3>
+<ul>
+<li><strong>cmd.exe Robustness</strong>: <code>RunCmdToFile()</code> and <code>RunCmdToFileAsync()</code> helpers replace all 17+ vulnerable <code>%ComSpec% /c</code> call sites with temp <code>.cmd</code> file pattern — safe with spaces and quotes in paths</li>
+<li><strong>Build Pipeline</strong>: PySide6 auto-installed at build time; <code>stale_mandates_gui</code> compiled to <code>_smg.exe</code> with <code>--noconsole</code>, code-signed, and included in Inno Setup installer</li>
+</ul>
+<h3>Bug Fixes (v2.5.43)</h3>
+<ul>
+<li><strong>GoCardless 'No Plans' Hang</strong>: Fixed cmd.exe quoting issue with paths containing spaces causing the button to hang indefinitely</li>
+</ul>
+<p>---</p>
+<h2>v2.5.41 (2026-02-28)</h2>
+<h3>Bug Fixes (v2.5.41)</h3>
+<ul>
+<li><strong>GoCardless Button No Output</strong>: All CLI Python helper EXEs (<code>_gca.exe</code>, <code>_sps.exe</code>, <code>_fgc.exe</code>, <code>_ugc.exe</code>, etc.) were compiled with PyInstaller <code>--noconsole</code>, which disconnects stdout. On systems where AHK runs the EXE via <code>RunWait ... Hide</code> with no console allocated, <code>print()</code> output was silently discarded — causing the GoCardless button to always return "script returned no output". Fixed by compiling CLI scripts with <code>--console</code> instead. GUI scripts (<code>cardly_preview_gui</code>) remain <code>--noconsole</code>.</li>
+<li><strong>Build Script Console Flag</strong>: <code>build_and_archive.ps1</code> now uses a <code>$guiScripts</code> list to apply <code>--noconsole</code> only to GUI scripts. All other scripts get <code>--console</code> so stdout piping works reliably.</li>
+</ul>
+<p>---</p>
+<h2>v2.5.40 (2026-02-28)</h2>
+<h3>New Features (v2.5.40)</h3>
+<ul>
+<li><strong>Review Order Toolbar Button</strong>: New button opens ProSelect Orders &gt; Review Order via <code>Alt+O</code> menu keystrokes. Uses Receipt font glyph (U+E762) — no PNG, same icon system as all other buttons.</li>
+<li><strong>Review Order Settings Toggle</strong>: Clickable icon in Toolbar settings tab (amber background) with INI persistence (<code>ShowBtn_ReviewOrder</code>)</li>
+<li><strong>EXE Code Signing</strong>: All compiled <code>.exe</code> files in the Release folder (SideKick_PS.exe + all Python helpers) are now digitally signed before the installer is built</li>
+<li><strong>RFC 3161 Timestamping</strong>: Signatures use SHA-256 with RFC 3161 timestamp — remains valid after certificate expiry</li>
+<li><strong>Timestamp Failover</strong>: Tries 3 timestamp servers in sequence (Certum → DigiCert → Sectigo) for reliability</li>
+<li><strong>Cardly Browse Image Button</strong>: New browse button (📂) in card preview crop controls — select any image from disc, adds to filmstrip and displays it. Opens at the album folder by default.</li>
+<li><strong>GoCardless Diagnostics</strong>: New <code>gc_diagnose.bat</code> and <code>gc_fix_connection.bat</code> tools for troubleshooting GoCardless connectivity issues</li>
+</ul>
+<h3>Improvements (v2.5.40)</h3>
+<ul>
+<li><strong>Toolbar Button Position</strong>: Review Order sits to the left of Camera in toolbar and settings tab</li>
+<li><strong>Settings GroupBox</strong>: Enlarged to accommodate the additional Review Order row</li>
+<li><strong>Settings Hotkey Default</strong>: Default Settings hotkey changed from <code>Ctrl+Shift+W</code> to <code>Ctrl+Shift+I</code> to avoid conflicts</li>
+<li><strong>Hotkey Passthrough</strong>: When ProSelect/SideKick is not the active window, hotkeys are now passed through to the target application instead of being silently consumed</li>
+<li><strong>Cardly Rotate Button Sizing</strong>: Orientation swap button now uses pixel-based sizing (32×32) for consistent appearance across systems</li>
+<li><strong>PII Redaction in Logs</strong>: All <code>debug_log()</code> and <code>error_log()</code> calls now pass data through <code>_redact_pii()</code> before writing — emails, names, addresses, and phone numbers are automatically masked. Prevents personal data leaking into Gist-uploaded debug logs.</li>
+<li><strong>PII Redaction in Console Output</strong>: Status <code>print()</code> messages no longer include client emails, names, or addresses — replaced with <code>[redacted]</code> or generic descriptions</li>
+</ul>
+<p>---</p>
+<h2>v2.5.39 (2026-02-27)</h2>
+<h3>New Features (v2.5.39)</h3>
+<ul>
+<li><strong>File Browser Dropdown</strong>: Replaced Editor Path text field with auto-detecting dropdown — automatically finds installed Adobe Bridge, Lightroom Classic, Photoshop, and Capture One. Browse button for manual selection.</li>
+<li><strong>Dynamic Toolbar Icons</strong>: Open Folder toolbar button now shows the selected file browser's icon (Bridge, Lightroom, or Explorer) recolored to match the toolbar icon colour</li>
+</ul>
+<h3>Improvements (v2.5.39)</h3>
+<ul>
+<li><strong>Toolbar Icon Recoloring</strong>: File browser icons use the same white-source → PowerShell recolor pipeline as Photoshop/GC/Cardly icons, updating automatically on toolbar colour change</li>
+</ul>
+<h3>Bug Fixes (v2.5.39)</h3>
+<ul>
+<li><strong>Cardly Orientation Swap API</strong>: Fixed <code>create_cardly_artwork</code> using the wrong template ID after flipping between landscape/portrait — <code>template_id</code> was passed as <code>name</code> parameter instead of <code>media_id_override</code>, causing dimension mismatch errors</li>
+<li><strong>Open Folder Button Visibility</strong>: Fixed Open Folder toolbar icon/label not hiding when switching away from Toolbar settings tab</li>
+</ul>
+<p>---</p>
+<h2>v2.5.38 (2026-02-27)</h2>
+<h3>New Features (v2.5.38)</h3>
+<ul>
+<li><strong>Toolbar Section Separators</strong>: Visual dividers between GHL, Shortcuts, and Services button groups on the floating toolbar — clearer button organisation at a glance</li>
+<li><strong>GoCardless Auto-Detect on Payment Entry</strong>: After writing DD payments to an album, SideKick detects GoCardless/Direct Debit payment types and offers to create them in GoCardless immediately</li>
+<li><strong>Settings Export/Import: Sticker Support</strong>: Cardly sticker overlay PNGs are now base64-encoded into the <code>.skp</code> export package and restored on import — stickers transfer seamlessly between machines</li>
+</ul>
+<h3>Improvements (v2.5.38)</h3>
+<ul>
+<li><strong>Toolbar Button Order</strong>: Refresh button moved before Sort; buttons logically grouped into GHL → Shortcuts → Services sections</li>
+<li><strong>PayPlan Window Detection Simplified</strong>: Payline watcher no longer requires the "Add Payment" list window — only the payline entry form ("Date" text) is needed, fixing detection on some ProSelect versions</li>
+<li><strong>PayPlan Silent Success</strong>: Removed confirmation dialog after successful payment entry — success indicated by sound only, failures still show error dialog</li>
+<li><strong>Settings Export/Import Summary</strong>: Confirmation dialogs now list toolbar button visibility, Cardly sticker overlays, and GoCardless settings in the package contents</li>
+<li><strong>Code Signing</strong>: Installer and uninstaller are now digitally signed with Certum code signing certificate (Zoom Studios Ltd)</li>
+</ul>
+<h3>Bug Fixes (v2.5.38)</h3>
+<ul>
+<li><strong>PayPlan EnteringPaylines State</strong>: Fixed <code>EnteringPaylines</code> flag not being reset after payment write — previously could block subsequent payment entries until script restart</li>
+</ul>
+<p>---</p>
+<h2>v2.5.37 (2026-02-27)</h2>
+<h3>New Features (v2.5.37)</h3>
+<ul>
+<li><strong>Open Folder Toolbar Button</strong>: New toolbar button opens the album's image source folder (where the original photos reside on disk) rather than the .psa file location</li>
+<li><strong>GetAlbumSourceFolder()</strong>: Uses PSConsole <code>getImageData</code> to extract the actual <code>shellpath</code> from the first image element — no Python or SQLite needed</li>
+</ul>
+<p>---</p>
+<h2>v2.5.36 (2026-02-26)</h2>
+<h3>New Features (v2.5.36)</h3>
+<ul>
+<li><strong>Cardly Template Orientation Swap</strong>: Rotate button (⇄) in the card preview GUI switches crop between Landscape and Portrait, automatically using the matched template pair</li>
+<li><strong>Cardly Orientation Pair Detection</strong>: RefreshCardlyTemplates auto-discovers L↔P template pairs by stripping orientation suffixes and performing case-insensitive base name matching</li>
+<li><strong>Lead Connector QR Toggle</strong>: New checkbox in GHL settings switches QR code URL between white-label domain (opens browser) and <code>app.leadconnector.app</code> (opens LC mobile app)</li>
+<li><strong>Cardly Sign Up Button</strong>: Added "Sign Up" button in Cardly settings next to Dashboard</li>
+<li><strong>Cardly Dashboard URL Configurable</strong>: Dashboard URL now editable in Settings instead of hardcoded</li>
+<li><strong>Direct PSA Payment Writing</strong>: New <code>write_psa_payments.py</code> script injects payments directly into .psa SQLite files</li>
+<li><strong>UpdatePS Payment Flow</strong>: Save album → write payments to PSA → reload album (no XML export needed)</li>
+</ul>
+<h3>Improvements (v2.5.36)</h3>
+<ul>
+<li><strong>Cardly Sticker: Open Folder</strong>: Added "Open Folder..." option to the sticker overlay dropdown — opens the sticker folder in Explorer for quick access to add/remove sticker PNGs</li>
+<li><strong>Cardly Orientation Pair: API ID Fallback</strong>: Orientation swap now also matches template pairs by Cardly API ID (e.g. <code>thankyou-photocard-l</code> ↔ <code>thankyou-photocard-p</code>) when display name matching fails</li>
+<li><strong>GoCardless Always Live</strong>: Removed environment selector from settings and setup wizard (was Sandbox/Live dropdown). Environment is now always "live" — simplifies setup and prevents accidental sandbox usage</li>
+<li><strong>GoCardless Wizard Simplified</strong>: Reduced setup wizard from 5 steps to 4 by removing the environment selection step</li>
+<li><strong>Plan Naming: Order Date</strong>: Added "Order Date" field option to GoCardless plan naming dropdown — reads the order date from the .psa album file</li>
+<li><strong>Plan Naming Format Applied</strong>: Plan naming format from Settings is now used to auto-generate the default plan name in the payment dialog (previously just used the album name)</li>
+<li><strong>PSConsole saveAlbum</strong>: Replaces Ctrl+S keyboard automation with direct API call (no blind 3-second sleep)</li>
+<li><strong>PSConsole openAlbum</strong>: Replaces Ctrl+O with direct API call and smart single-PSA file detection</li>
+<li><strong>Cardly Message Box Height</strong>: Doubled from 4 to 8 lines for longer personalised messages</li>
+<li><strong>Cardly Multiline Messages</strong>: Full <code>\n</code> escape chain across INI → AHK → command line → Python preserves line breaks</li>
+<li><strong>Cardly Spinner Animation</strong>: Replaced stalling ttk.Progressbar with canvas-based spinning dots animation</li>
+<li><strong>Card Details Orientation Label</strong>: Size display now shows "Landscape" or "Portrait" next to dimensions</li>
+<li><strong>GoCardless Crash Handler</strong>: Added top-level exception handler to gocardless_api.py — unhandled errors now print <code>ERROR|...</code> to stdout instead of producing silent empty output</li>
+<li><strong>GoCardless Empty Output Detection</strong>: Test connection and mandate check now detect when the script returns no output and display a specific message about antivirus/exe blocking (previously showed blank error)</li>
+<li><strong>Cardly Orientation: Trailing Number Tolerance</strong>: API ID matching now strips trailing numeric segments (e.g. <code>-11482</code>) before comparing orientation pairs — handles Cardly's version-suffixed template IDs</li>
+<li><strong>Cardly Preview Window Icon</strong>: All Cardly preview GUI windows (main, progress, success) now show the SideKick icon in the title bar and taskbar instead of the default Python/Tk icon</li>
+<li><strong>Cardly Preview Threaded Send</strong>: Card sending (image processing, artwork upload, order placement, GHL upload) now runs on a background thread — spinner animation stays smooth instead of freezing during network calls</li>
+<li><strong>Cardly Orders Button</strong>: Added "Orders" button in Cardly settings tab — opens the Cardly order management page directly</li>
+<li><strong>PyInstaller Icon</strong>: All compiled Python executables now include the SideKick icon (previously used generic PyInstaller icon)</li>
+</ul>
+<h3>Bug Fixes (v2.5.36)</h3>
+<ul>
+<li><strong>GoCardless Environment Default</strong>: Hardcoded environment to "live" — fixes test connection failure for users with live API tokens (was defaulting to sandbox)</li>
+<li><strong>GHL Tag Sync</strong>: Fixed INI key mismatch — <code>Tags</code> vs <code>SyncTag</code> and <code>OppTags</code> vs <code>OpportunityTags</code> now both supported with fallback</li>
+<li><strong>Cardly Address Validation</strong>: State/county field no longer required (UK addresses don't have state)</li>
+<li><strong>Build: Missing Python Scripts</strong>: Added <code>write_psa_payments</code>, <code>read_psa_payments</code>, <code>read_psa_images</code>, and <code>create_ghl_contactsheet</code> to build pipeline, installer, and AHK script map</li>
+<li><strong>Build: write_psa_payments Hardcoded Path</strong>: Now uses <code>GetScriptPath()</code> instead of hardcoded <code>.py</code> reference — works correctly with compiled <code>.exe</code> in production</li>
+</ul>
+<p>---</p>
+<h2>v2.5.35 (2026-02-25)</h2>
+<h3>Bug Fixes (v2.5.35)</h3>
+<ul>
+<li><strong>GHL Photo Link URL Mismatch</strong>: Fixed contact Photo Link custom field storing the internal Google Storage URL instead of the public CDN URL (<code>assets.cdn.filesafe.space</code>). Upload response URL is now normalised to the correct public domain.</li>
+<li><strong>GoCardless API Token Rejected on Re-entry</strong>: Fixed <code>Base64_Encode()</code> using <code>CRYPT_STRING_BASE64</code> flag which embeds <code>\r\n</code> every 76 characters — this broke the JSON credentials file when encoding long tokens (e.g., GoCardless live tokens). Now uses <code>CRYPT_STRING_NOCRLF</code> flag to produce single-line base64. Also added <code>Trim()</code> to the Edit Token input to strip accidental whitespace from pasted tokens.</li>
+</ul>
+<h3>Documentation</h3>
+<ul>
+<li><strong>Cardly Test Mode Documentation</strong>: Added comprehensive test mode section to user manual and technical documentation explaining what test mode validates, what it skips, cost implications, and orphaned artwork behaviour</li>
+<li><strong>User Manual — Greeting Cards (Cardly)</strong>: New full section covering workflow, test mode comparison table, image sources, and requirements</li>
+</ul>
+<p>---</p>
+<h2>v2.5.34 (2026-02-23)</h2>
+<h3>New Features (v2.5.34)</h3>
+<ul>
+<li><strong>Graphical Toolbar Button Settings</strong>: Toolbar Shortcuts panel now shows clickable icons instead of toggle sliders</li>
+<li><strong>Visual Toggle Feedback</strong>: Icons change background color and labels gray out when disabled</li>
+<li><strong>Direct Toggle Updates</strong>: Button visibility updates immediately on click (no need to wait for Apply)</li>
+</ul>
+<h3>Improvements (v2.5.34)</h3>
+<ul>
+<li><strong>Cleaner Settings UI</strong>: Removed toggle slider controls in favor of more intuitive icon-based toggles</li>
+<li><strong>Consistent Styling</strong>: Toolbar button icons in settings match actual toolbar appearance</li>
+</ul>
+<p>---</p>
+<h2>v2.5.33 (2026-02-22)</h2>
+<h3>New Features (v2.5.33)</h3>
+<ul>
+<li><strong>Bank Transfer Display</strong>: Added Bank Transfer Details section to Display tab with Bank Institution, Account Name, Sort Code, and Account Number fields</li>
+<li><strong>Slide Cycling System</strong>: Display now cycles through QR codes, bank transfer details, and custom images as slides (↑↓ to navigate)</li>
+<li><strong>Scalable Bank Display</strong>: Bank transfer slide text scales with Size slider (25-85%) same as QR codes</li>
+<li><strong>Sort Code Formatting</strong>: Sort codes automatically formatted as ##-##-## on display</li>
+</ul>
+<p>---</p>
+<h2>v2.5.32 (2026-02-20)</h2>
+<h3>Documentation &amp; Legal</h3>
+<ul>
+<li><strong>Enhanced EULA</strong>: Added Third-Party Services section (§9), expanded Disclaimer of Warranties and Limitation of Liability, added Indemnification clause</li>
+<li><strong>Terms of Service Pages</strong>: Created comprehensive terms.html for docs/ and Website/ with full legal terms</li>
+<li><strong>Privacy Policy Updates</strong>: Enhanced Section 3.2 with detailed warranty disclaimers, third-party service notices, liability limits, and indemnification</li>
+<li><strong>Manual Disclaimers</strong>: Updated GHL and GoCardless sections with comprehensive "AS IS" disclaimers and user responsibility notices</li>
+<li><strong>GoCardless Auto-Detect</strong>: Removed hardcoded 'bacs' scheme - GoCardless now auto-detects scheme based on customer's bank country</li>
+</ul>
+<p>---</p>
+<h2>v2.5.31 (2026-02-19)</h2>
+<h3>New Features (v2.5.31)</h3>
+<ul>
+<li><strong>Direct PSA File Reading</strong>: Read payment data and thumbnails directly from ProSelect .psa album files (SQLite format)</li>
+<li><strong>PSA Payment Extraction</strong>: GoCardless payment dialog now reads payments directly from .psa file instead of requiring XML export</li>
+<li><strong>PSA Thumbnail Extraction</strong>: Contact sheet generation extracts thumbnails from .psa file directly</li>
+<li><strong>GC Past Payment Detection</strong>: Payment dialog detects past due dates and offers to bump them to future dates</li>
+<li><strong>GC Dynamic Icon Color</strong>: GoCardless toolbar icon now dynamically matches toolbar icon color scheme</li>
+<li><strong>Clipboard Helper Functions</strong>: New <code>ClipboardSafeGet()</code>, <code>ClipboardSafeRestore()</code>, <code>ClipboardSafeCopy()</code> functions preserve user clipboard contents</li>
+</ul>
+<h3>Bug Fixes (v2.5.31)</h3>
+<ul>
+<li><strong>GHL Invoice Tax Error</strong>: Fixed HTTP 422 "taxes allowed only on items with price greater than 0" - removed <code>taxInclusive</code> field from zero-price items</li>
+<li><strong>Build Script Missing Icons</strong>: Fixed installer failing due to missing icon files (Icon_GC_32_White.png, etc.)</li>
+<li><strong>GetAlbumFolder Path</strong>: Fixed Save As dialog returning breadcrumb display names instead of actual path (uses Alt+D trick)</li>
+<li><strong>Payment Regex Decimals</strong>: Fixed regex to handle decimal payment values (e.g., £91.70 not just whole numbers)</li>
+<li><strong>GC Search Mandate Dialog</strong>: InputBox now stays on top of other windows</li>
+<li><strong>GHL Settings Tab Visibility</strong>: Auto-save XML toggle now properly hides when switching to other tabs</li>
+</ul>
+<h3>Improvements (v2.5.31)</h3>
+<ul>
+<li><strong>Weekly Update Checks</strong>: Changed auto-update check frequency from monthly (30 days) to weekly (7 days) for faster bug fixes</li>
+<li><strong>GHL Settings Panel</strong>: Added Auto-save XML toggle, moved Contact Sheet Collection box up</li>
+</ul>
+<p>---</p>
+<h2>v2.5.26 (2026-02-18)</h2>
+<h3>Bug Fixes (v2.5.26)</h3>
+<ul>
+<li><strong>SMS Templates Argument</strong>: Fixed <code>--list-sms-templates</code> missing from compiled exe (was only in development argparse branch)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.25 (2026-02-18)</h2>
+<h3>Bug Fixes (v2.5.25)</h3>
+<ul>
+<li><strong>GoCardless Instalment Amount</strong>: Fixed "parameter incorrectly typed" error - now includes amount for each instalment payment</li>
+<li><strong>Error Dialog Truncation</strong>: DarkMsgBox now auto-calculates height for long/wrapped messages</li>
+<li><strong>Toolbar Background Persistence</strong>: Saves last known toolbar background color to INI for reload</li>
+</ul>
+<h3>Improvements (v2.5.25)</h3>
+<ul>
+<li><strong>Clickable Mandate List</strong>: "Mandates Without Plans" now uses ListBox with clickable rows instead of selectable text</li>
+<li><strong>Album Search</strong>: GC_FindAlbumFromList now searches using both job number AND surname for better matching</li>
+<li><strong>OpenPSAFolderInProSelect</strong>: Fixed folder navigation using ControlSetText instead of F4 hotkey</li>
+</ul>
+<p>---</p>
+<h2>v2.5.24 (2026-02-18)</h2>
+<h3>New Features (v2.5.24)</h3>
+<ul>
+<li><strong>Use Another Mandate</strong>: When no mandate found, search by partner's name or email to find their mandate</li>
+<li><strong>Open GC Button</strong>: Success dialog now has "Open GC" button to view customer in GoCardless dashboard</li>
+</ul>
+<h3>Improvements (v2.5.24)</h3>
+<ul>
+<li><strong>Dark No-Mandate Dialog</strong>: "No mandate found" dialog now uses dark theme with Send Request/Use Another/Cancel buttons</li>
+<li><strong>Larger Payment Plan Dialog</strong>: Taller window (545px) with more space for payment list and detected info</li>
+<li><strong>GoCardless Rounding</strong>: Instalment schedules now send total_amount - GoCardless handles per-payment rounding</li>
+</ul>
+<h3>Bug Fixes (v2.5.24)</h3>
+<ul>
+<li><strong>JSON day_of_month Error</strong>: Fixed invalid JSON when day had leading zero (e.g., 01 → 1)</li>
+<li><strong>Instalment Schedule Not Created</strong>: Fixed detection of total_amount parameter in payment plan creation</li>
+</ul>
+<p>---</p>
+<h2>v2.5.23 (2026-02-18)</h2>
+<h3>New Features (v2.5.23)</h3>
+<ul>
+<li><strong>GoCardless Setup Wizard</strong>: Step-by-step guide for first-time GoCardless setup - walks through environment selection, token creation, and connection testing</li>
+</ul>
+<h3>Security</h3>
+<ul>
+<li><strong>CRITICAL: API Token Exposure Fix</strong>: Removed GoCardless token fields from INI file - tokens now stored ONLY in <code>%APPDATA%\SideKick_PS\credentials.json</code></li>
+<li><strong>Removed INI Fallback</strong>: GoCardless tokens no longer read from INI file (prevents accidental exposure via git)</li>
+<li><strong>Updated .gitignore</strong>: All <code>.ini</code> files now excluded from repository</li>
+</ul>
+<h3>Improvements (v2.5.23)</h3>
+<ul>
+<li><strong>No Plans List</strong>: Now excludes mandates that EVER had subscriptions (including finished ones), not just active - finds mandates where no payment was ever set up</li>
+<li><strong>Real-time Progress Bar</strong>: Mandate fetch progress now updates live during API calls (same pattern as update download)</li>
+<li><strong>Toolbar Background Fix</strong>: Added forced redraw on first launch to fix background color rendering</li>
+</ul>
+<h3>Bug Fixes (v2.5.23)</h3>
+<ul>
+<li><strong>Progress Bar Not Updating</strong>: Fixed progress bar freezing during mandate fetch (was blocking on RunWait)</li>
+<li><strong>Toolbar Background on Startup</strong>: Added delayed background re-sample 2s after first show to fix color when ProSelect title bar isn't fully rendered during initial sample</li>
+<li><strong>Existing Plans Display</strong>: Expanded status filter to include 'completed' and 'finished' plans so all historical payment plans show in mandate dialog</li>
+</ul>
+<p>---</p>
+<h2>v2.5.22 (2026-02-17)</h2>
+<h3>New Features (v2.5.22)</h3>
+<ul>
+<li><strong>GoCardless Integration</strong>: New toolbar button for Direct Debit mandate management</li>
+<li><strong>GoCardless Settings Tab</strong>: Configure API token, environment, and notification templates</li>
+<li><strong>Mandate Checking</strong>: Click GC button to check if client has existing mandate</li>
+<li><strong>Send Mandate Request</strong>: Create billing request and send setup link via GHL email/SMS</li>
+<li><strong>Secure Token Storage</strong>: GoCardless API token stored in credentials.json (base64 encoded)</li>
+<li><strong>Payment Plan Dialog</strong>: Create GoCardless instalment schedules with pre-populated values from PayPlan</li>
+<li><strong>DD Payment Filtering</strong>: Payment plan dialog auto-filters for DD payments only (GoCardless, Direct Debit, BACS) - skips Card, Cash, Cheque, etc.</li>
+<li><strong>Duplicate Plan Names</strong>: Automatically adds -1, -2 suffix when creating multiple plans for the same shoot</li>
+<li><strong>SMS Template Refresh</strong>: Separate SMS template fetch from GHL (email and SMS templates now independent)</li>
+<li><strong>Existing Plans Display</strong>: Shows existing instalment schedules and one-off payments when checking mandate</li>
+<li><strong>One-Off Payments</strong>: Lists one-off payments alongside instalment schedules for complete payment history</li>
+<li><strong>Single Payment Mode</strong>: Payment dialog now supports creating individual one-off payments matching ProSelect PayPlan dates</li>
+<li><strong>List Empty Mandates</strong>: New button in GC settings to list all mandates without payment plans (for follow-up)</li>
+</ul>
+<h3>Improvements (v2.5.22)</h3>
+<ul>
+<li><strong>Instalment Schedules</strong>: Uses GoCardless instalment_schedules API (not subscriptions) for proper payment plan support</li>
+<li><strong>Persistent Templates</strong>: Email/SMS template selections now save immediately on change</li>
+<li><strong>Room Capture Templates</strong>: Email template selection now remembered across sessions</li>
+<li><strong>SELECT Option</strong>: Template dropdowns include "SELECT" to skip that notification type</li>
+<li><strong>Duplicate Check</strong>: Warns before creating plan with same name as existing schedule</li>
+</ul>
+<h3>Bug Fixes (v2.5.22)</h3>
+<ul>
+<li><strong>Live Environment Flag</strong>: Fixed GoCardless API calls not passing --live flag (was always using sandbox)</li>
+<li><strong>SMS Template Cache</strong>: Fixed SMS dropdown using email template cache instead of SMS templates</li>
+<li><strong>Template Dropdown Default</strong>: Shows "SELECT" when no templates loaded</li>
+<li><strong>Template Persistence</strong>: Fixed GC email/SMS templates being reset when Settings dialog opened</li>
+</ul>
+<p>---</p>
+<h2>v2.5.18 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.18)</h3>
+<ul>
+<li><strong>CRITICAL: GHL Product Lookup Crash</strong>: Fixed <code>LOCATION_ID</code> undefined at module level - fetch_ghl_products() was failing silently</li>
+<li><strong>Config Not Loading API Key</strong>: Now checks <code>credentials.json</code> in AppData first (was only checking INI files)</li>
+<li><strong>UTF-8 BOM Handling</strong>: credentials.json now read with <code>utf-8-sig</code> encoding to handle Windows BOM</li>
+<li><strong>Duplicate Credentials Filenames</strong>: Now supports both <code>credentials.json</code> and <code>ghl_credentials.json</code></li>
+<li><strong>IniWrite Syntax Error</strong>: Fixed empty first parameter in AHK IniWrite call</li>
+</ul>
+<h3>Improvements (v2.5.18)</h3>
+<ul>
+<li><strong>Clean Invoice Display</strong>: Clear ProSelect description when GHL product found by SKU (prevents duplicate info)</li>
+<li><strong>Tax on Invoice Items</strong>: Add taxes array to GHL line items when item has tax_rate &gt; 0</li>
+</ul>
+<p>---</p>
+<h2>v2.5.15 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.15)</h3>
+<ul>
+<li><strong>GHL Product SKU Lookup</strong>: Now fetches price-level SKUs (GHL stores SKUs on prices, not just product variants)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.14 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.14)</h3>
+<ul>
+<li><strong>GHL Zero Quantity Items</strong>: Skip bundled items with qty=0 (e.g., Mat/Frame included free with main product) - GHL API requires qty &gt;= 0.1</li>
+</ul>
+<p>---</p>
+<h2>v2.5.13 (2026-02-17)</h2>
+<h3>New Features (v2.5.13)</h3>
+<ul>
+<li><strong>GHL Product Lookup</strong>: Invoice items with Product_Code (SKU) now look up product names from GHL, falls back to ProSelect description if not found</li>
+</ul>
+<h3>Improvements (v2.5.13)</h3>
+<ul>
+<li><strong>Toolbar Solid Buttons</strong>: Buttons now fill toolbar completely - no transparent gaps blocking clicks</li>
+<li><strong>Auto-Blend Default ON</strong>: Toolbar auto-blend background now enabled by default for new installs</li>
+<li><strong>Settings Toggle Style</strong>: Auto-blend toggle now uses consistent ✓/✗ style</li>
+</ul>
+<p>---</p>
+<h2>v2.5.12 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.12)</h3>
+<ul>
+<li><strong>GHL Invoice Tax</strong>: Use <code>taxInclusive</code> boolean flag per official GHL API docs (fixes mixed VAT rates)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.11 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.11)</h3>
+<ul>
+<li><strong>CRITICAL: GHL Invoice Tax Error</strong>: Fixed HTTP 422 - skip taxes on $0 items (fixes Andrew's Risbey invoice)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.10 (2026-02-17)</h2>
+<h3>New Features (v2.5.10)</h3>
+<ul>
+<li><strong>Auto-Blend Toolbar</strong>: Toolbar samples screen behind it and matches background color for seamless integration</li>
+<li><strong>Auto-Blend Setting</strong>: Enable/disable in Settings &gt; Hotkeys &gt; Toolbar Appearance</li>
+<li><strong>ESC to Cancel Export</strong>: Press ESC during invoice export to cancel with confirmation dialog</li>
+</ul>
+<h3>Bug Fixes (v2.5.10)</h3>
+<ul>
+<li><strong>GHL Invoice Tax Error</strong>: Fixed HTTP 422 error - skip taxes on $0 items (GHL API rejects taxes on zero-price items)</li>
+<li><strong>Toolbar Click-Through</strong>: Fixed issue where clicking transparent parts of toolbar buttons didn't register (TransColor changed to 010101)</li>
+</ul>
+<h3>Improvements (v2.5.10)</h3>
+<ul>
+<li><strong>Seamless Integration</strong>: Toolbar blends with ProSelect title bar when auto-blend enabled</li>
+</ul>
+<p>---</p>
+<h2>v2.5.9 (2026-02-17)</h2>
+<h3>Bug Fixes (v2.5.9)</h3>
+<ul>
+<li><strong>GHL Invoice Creation</strong>: Fixed failure when Product_Name was empty (Wall Groupings, Collections)</li>
+<li><strong>Rich Item Names</strong>: Invoice items now combine Template + Description for better display</li>
+</ul>
+<h3>New Features (v2.5.9)</h3>
+<ul>
+<li><strong>Per-Line Tax</strong>: Each invoice item now includes tax info (20% VAT with inclusive/exclusive flag)</li>
+<li><strong>Error Logging</strong>: Always-on error logging (sync_error_*.log) for critical failures</li>
+<li><strong>Remote Diagnostics</strong>: Error logs auto-upload to Gist for remote troubleshooting</li>
+</ul>
+<h3>Improvements (v2.5.9)</h3>
+<ul>
+<li><strong>Detailed Error Context</strong>: Better error messages for GHL API failures, XML parsing, and missing contact ID</li>
+</ul>
+<p>---</p>
+<h2>v2.5.8 (2026-02-17)</h2>
+<h3>New Features (v2.5.8)</h3>
+<ul>
+<li><strong>Setup Wizard Auto-Refresh</strong>: Wizard now auto-loads GHL tags, opportunity tags, and email templates after setup</li>
+<li><strong>ProSelect Auto-Launch</strong>: Wizard offers to launch ProSelect and waits up to 60 seconds for print template loading</li>
+<li><strong>Manual Button</strong>: Added "📖 Manual" button in General Settings to open online documentation</li>
+<li><strong>Docs Button</strong>: Added documentation button in About tab linking to field mapping docs</li>
+<li><strong>Website SEO</strong>: Added sitemap.xml and robots.txt for search engine indexing</li>
+<li><strong>JSON-LD Schema</strong>: Added SoftwareApplication and FAQPage schema for Google and AI search</li>
+<li><strong>Social Meta Tags</strong>: Added Open Graph and Twitter Card meta tags for social sharing</li>
+</ul>
+<h3>Improvements (v2.5.8)</h3>
+<ul>
+<li><strong>App Settings Simplified</strong>: Removed ProSelect version display from General Settings group box</li>
+<li><strong>Silent Refresh Functions</strong>: Tags and templates load silently during wizard (no dialog interruptions)</li>
+</ul>
+<p>---</p>
+<h2>v2.5.7 (2026-02-17)</h2>
+<h3>New Features (v2.5.7)</h3>
+<ul>
+<li><strong>SKU Field Extraction</strong>: Product_Code extracted from ProSelect XML for product matching</li>
+<li><strong>Tax Details</strong>: Full tax info extracted (tax_label, tax_rate, price_includes_tax)</li>
+<li><strong>Product Line Fields</strong>: Product line code and name for categorization</li>
+<li><strong>Size/Template Fields</strong>: Size and Template_Name for product identification</li>
+<li><strong>Item ID Tracking</strong>: ProSelect item ID preserved for traceability</li>
+</ul>
+<h3>Improvements (v2.5.7)</h3>
+<ul>
+<li><strong>No String Merging</strong>: All ProSelect fields passed through unchanged to GHL</li>
+<li><strong>Xero/QuickBooks Ready</strong>: Invoice items include all fields needed for accounting sync</li>
+</ul>
+<p>---</p>
+<h2>v2.5.6 (2026-02-12)</h2>
+<h3>New Features (v2.5.6)</h3>
+<ul>
+<li><strong>Print to PDF Calibration</strong>: First-time calibration prompts user to click Print button, stores position relative to window edges</li>
+<li><strong>Recalibration Shortcut</strong>: Ctrl+Shift+Click PDF icon to recalibrate Print button position</li>
+<li><strong>Transparent Toolbar</strong>: Toolbar background now transparent, showing only colored buttons</li>
+<li><strong>Braille Grab Handle</strong>: New ⣿ grab handle icon with solid dark background for easy dragging</li>
+<li><strong>Simple Toolbar Drag</strong>: Click and drag grab handle to reposition (no Ctrl required)</li>
+<li><strong>Flexible Y Positioning</strong>: Toolbar can now be positioned above title bar area (negative Y offset allowed)</li>
+</ul>
+<h3>Improvements (v2.5.6)</h3>
+<ul>
+<li><strong>Calibration Prompt</strong>: Yellow centered GUI with clear instructions explaining why calibration is needed</li>
+<li><strong>PDF Filename Cleaning</strong>: Removes "copy" text and replaces spaces with underscores</li>
+<li><strong>Copy Folder Validation</strong>: Skips copy if destination drive unavailable instead of failing</li>
+</ul>
+<h3>Bug Fixes (v2.5.6)</h3>
+<ul>
+<li><strong>GHL API Compatibility</strong>: Updated Python scripts to use new GHL API endpoint for PIT token support</li>
+<li><strong>Secure Credentials</strong>: API keys removed from INI files, stored only in credentials.json</li>
+</ul>
+<p>---</p>
+<h2>v2.5.0 (2026-02-08)</h2>
+<h3>New Features (v2.5.0)</h3>
+<ul>
+<li><strong>Toolbar Grab Handle</strong>: Ctrl+Click and drag the ⋮ handle on the left of toolbar to reposition</li>
+<li><strong>Persistent Position</strong>: Toolbar position offset saved to INI file, relative to ProSelect window</li>
+<li><strong>Reset Position Button</strong>: Settings &gt; Shortcuts &gt; Toolbar Appearance - resets toolbar to default position</li>
+</ul>
+<h3>Bug Fixes (v2.5.0)</h3>
+<ul>
+<li><strong>Toolbar Tooltips</strong>: Fixed tooltips not appearing on hover - now uses timer-based detection (100ms interval)</li>
+<li><strong>Hover Detection</strong>: Uses MouseGetPos for accurate button detection under cursor</li>
+</ul>
+<p>---</p>
+<h2>v2.4.77 (2026-02-08)</h2>
+<h3>New Features (v2.4.77)</h3>
+<ul>
+<li><strong>Local QR Code Generation</strong>: No more Google Charts API dependency - uses BARCODER library for local QR generation</li>
+<li><strong>QR Code Caching</strong>: QR codes pre-generated on startup for instant display</li>
+<li><strong>WiFi QR Display</strong>: WiFi QR codes show friendly format (WiFi: SSID | Password: xxx)</li>
+<li><strong>Monitor Selection</strong>: Choose which monitor displays QR codes via Settings dropdown or arrow keys at runtime</li>
+</ul>
+<h3>Improvements (v2.4.77)</h3>
+<ul>
+<li><strong>Flash-Free QR Cycling</strong>: Controls update without GUI rebuild when cycling through QR codes</li>
+<li><strong>Smart Dialog Detection</strong>: Toolbar hides automatically when smaller ProSelect windows (dialogs) are active</li>
+<li><strong>QR Instructions Position</strong>: Instructions moved to bottom of QR display for cleaner appearance</li>
+<li><strong>Ps Button Color</strong>: Photoshop button now uses toolbar icon color setting like other buttons</li>
+</ul>
+<p>---</p>
+<h2>v2.4.75 (2026-02-07)</h2>
+<h3>New Features (v2.4.75)</h3>
+<ul>
+<li><strong>Print to PDF</strong>: Toolbar print button can save PDF to album folder with optional copy to secondary folder</li>
+<li><strong>Print Settings Tab</strong>: Dedicated settings tab for print templates, room capture email, and PDF output configuration</li>
+<li><strong>Enable PDF Toggle</strong>: Persistent toggle to switch toolbar print button between normal print and PDF mode</li>
+<li><strong>PDF Copy Folder</strong>: Configure a secondary folder where generated PDFs are automatically copied</li>
+</ul>
+<h3>Improvements (v2.4.75)</h3>
+<ul>
+<li><strong>DPI-Scaled Toolbar</strong>: All button dimensions, spacing, and offsets now scale with display DPI</li>
+<li><strong>Room Captured Dialog</strong>: Shows image preview thumbnail using GDI+</li>
+<li><strong>Toolbar Auto-Hide</strong>: Toolbar hides during Save Album As, Save As, and Print dialogs</li>
+<li><strong>Email Template Refresh</strong>: Uses GetScriptCommand for .exe/.py compatibility on installed machines</li>
+</ul>
+<h3>Bug Fixes (v2.4.75)</h3>
+<ul>
+<li>Contact sheet JPG now saves to album/XML directory instead of Program Files (Permission denied fix)</li>
+<li>Email template refresh works on installed builds (.exe) not just dev (.py)</li>
+<li>Fixed GetPythonExe() → GetPythonPath() call in RefreshPrintEmailTemplates</li>
+</ul>
+<p>---</p>
+<h2>v2.4.72 (2026-02-07)</h2>
+<h3>New Features (v2.4.72)</h3>
+<ul>
+<li><strong>Room Capture Email Template Picker</strong>: When clicking Email after a room capture, a template picker dialog appears letting you choose from available GHL email templates with your default pre-selected</li>
+<li><strong>Shortcuts Tab</strong>: New Settings tab for configuring toolbar buttons and quick print templates</li>
+<li><strong>Quick Print Templates</strong>: Configure template names for "Payment Plan" and "Standard" orders that auto-select in ProSelect's Print dialog</li>
+<li><strong>Invoice Deletion</strong>: Ctrl+Click the Sync Invoice button to delete the last synced invoice for the current client</li>
+</ul>
+<h3>Improvements (v2.4.72)</h3>
+<ul>
+<li><strong>Email Template Refresh</strong>: 🔄 button in Settings → Shortcuts fetches email templates from GHL</li>
+<li><strong>Client Lookup Cancel</strong>: Added Cancel button to "Client ID Found in Album" dialog</li>
+<li><strong>Contact/Opportunity Tagging</strong>: Configure tags to automatically apply to contacts and opportunities during invoice sync</li>
+</ul>
+<h3>Bug Fixes (v2.4.72)</h3>
+<ul>
+<li>Fixed command quoting issues for Python script execution (email templates, license validation)</li>
+<li>Fixed global variable declarations for GUI controls in template pickers</li>
+</ul>
+<p>---</p>
+<h2>v2.4.28 (2026-01-31)</h2>
+<h3>Improvements (v2.4.28)</h3>
+<ul>
+<li><strong>DPI Scaling for DarkMsgBox</strong>: Full high-DPI display support</li>
+<li>Button dimensions (width, height) scale with DPI</li>
+<li>Button spacing and positioning scale with DPI</li>
+<li>Font sizes scale with DPI</li>
+<li>Bottom padding scales with DPI</li>
+<li>Fixed button obscuring text on What's New dialog</li>
+</ul>
+<p>---</p>
+<h2>v2.4.27 (2026-01-31)</h2>
+<h3>Improvements (v2.4.27)</h3>
+<ul>
+<li><strong>Invoice Sync Enhancements</strong>:</li>
+<li>Payment schedules now show as actual invoice line items with dates and amounts</li>
+<li>Added VAT/Tax summary on invoices (Subtotal ex VAT, VAT, Total)</li>
+<li>Only past payments recorded as transactions (future payments show as scheduled items)</li>
+<li>Automatic total verification and rounding adjustment (first payment)</li>
+<li>All payments labeled "Payment 1", "Payment 2", etc.</li>
+<li><strong>Export Workflow Fixes</strong>:</li>
+<li>Extended sleep after "Check All" button (2 seconds for ProSelect response)</li>
+<li>Added Cancel button click to close Export window after completion</li>
+<li>Uses configured Invoice Watch Folder as export location</li>
+<li>Clear tooltips after invoice sync completion</li>
+<li><strong>Dark Mode Consistency</strong>:</li>
+<li>Converted remaining MsgBox dialogs to DarkMsgBox</li>
+<li>Improved error messages with dark mode styling</li>
+</ul>
+<h3>Bug Fixes (v2.4.27)</h3>
+<ul>
+<li>Fixed script reference (sync_ps_invoice_v2 → sync_ps_invoice)</li>
+<li>Fixed invoice sync early return issue preventing GHL upload</li>
+<li>Fixed export timeout error messages</li>
+</ul>
+<p>---</p>
+<h2>v2.4.26 (2026-01-31)</h2>
+<h3>Bug Fixes (v2.4.26)</h3>
+<ul>
+<li>Fixed <code>DateDiff</code> function errors - replaced with AHK v1 compatible <code>EnvSub</code> for date arithmetic</li>
+<li><code>GetLicenseDaysRemaining()</code> - license expiry calculation</li>
+<li><code>IsTrialValid()</code> - trial period validation</li>
+<li><code>CheckMonthlyUpdateAndValidation()</code> - update check interval</li>
+</ul>
+<p>---</p>
+<h2>v2.4.25 (2026-01-31)</h2>
+<h3>New Features (v2.4.25)</h3>
+<ul>
+<li><strong>DarkMsgBox Function</strong>: Universal dark mode message box with word wrap, multiple button support, checkbox option, timeout, and type-based icons (info, warning, error, question, success)</li>
+<li><strong>Import/Export Settings</strong>: Export encrypted settings (.skp file) to share between computers, with post-import validation for GHL and license</li>
+<li><strong>Contact Sheet Setting</strong>: New "Create contact sheet with order" toggle (default ON) in Invoice tab</li>
+<li><strong>GHL Invoice Warning Dialog</strong>: Dark mode styled warning with Cancel button, warns about automated GHL emails before invoice creation</li>
+</ul>
+<h3>UI Improvements</h3>
+<ul>
+<li>Dark mode title bar support using DwmSetWindowAttribute</li>
+<li>Fixed bold font inheritance on toggle slider labels throughout Settings GUI</li>
+<li>Shortened "Desktop Shortcut" button text</li>
+<li>Removed non-functional "Auto-fetch client details" setting (reserved for future)</li>
+</ul>
+<h3>Bug Fixes (v2.4.25)</h3>
+<ul>
+<li>Fixed duplicate DarkMsgBox function definition error</li>
+<li>Fixed installer referencing non-existent Python executables</li>
+<li>Converted all MsgBox calls to DarkMsgBox for consistent styling</li>
+</ul>
+<h3>Technical</h3>
+<ul>
+<li>Cleaned up Legacy folder organization for old Python scripts</li>
+</ul>
+<p>---</p>
+<h2>v2.4.24 (2026-01-31)</h2>
+<ul>
+<li>Quick publish with compiled Python scripts</li>
+<li>Installer fixes</li>
+</ul>
+<h2>v2.4.22 (2026-01-30)</h2>
+<ul>
+<li>GHL invoice sync improvements</li>
+<li>Contact sheet generation</li>
+</ul>
+<h2>v2.4.21 (2026-01-30)</h2>
+<ul>
+<li>License validation improvements</li>
+<li>Settings persistence fixes</li>
+</ul>
+<h2>v2.4.20 (2026-01-29)</h2>
+<ul>
+<li>GHL API integration enhancements</li>
+<li>Invoice XML parsing improvements</li>
+</ul>
+<h2>v2.4.13 - v2.4.19</h2>
+<ul>
+<li>Various bug fixes and stability improvements</li>
+<li>GHL integration refinements</li>
+</ul>
+<h2>v2.4.2 (2026-01-15)</h2>
+<ul>
+<li>Windows installer with license agreement (EULA)</li>
+<li>Inno Setup integration</li>
+</ul>
+<h2>v2.4.1 (2026-01-10)</h2>
+<ul>
+<li>EXE-only releases (no Python source scripts exposed)</li>
+<li>Compiled Python executables</li>
+</ul>
+<h2>v2.4.0 (2026-01-08)</h2>
+<ul>
+<li>Major GHL integration release</li>
+<li>Client lookup from Chrome URLs</li>
+<li>Auto-populate ProSelect from GHL data</li>
+<li>Invoice sync to GHL with media upload</li>
+</ul>
+<h2>v2.1.0 (2025-12-01)</h2>
+<ul>
+<li>Initial GHL integration</li>
+<li>Payment plan calculator</li>
+<li>ProSelect automation basics</li>
+</ul>
+</main>
+</body>
+</html>
