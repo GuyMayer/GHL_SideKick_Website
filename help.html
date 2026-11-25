@@ -424,6 +424,7 @@
 <h3>When things go wrong</h3>
 <ul>
 <li><strong>Mandate not found</strong> — Tries email, then name. If both fail, send a setup request.</li>
+<li><strong>Order already settled</strong> — If the album balance is £0.00 (payments recorded, e.g. bank transfer) with no active mandate, the GC button shows <strong>Order Settled — No Mandate Needed</strong> with the payment history, and still offers <strong>Send Mandate Request</strong> for future orders.</li>
 <li><strong>GoCardless button missing</strong> — Enable in <strong>Settings → GoCardless</strong>.</li>
 <li><strong>First payment date too early</strong> — SideKick shows the earliest date GoCardless can charge and offers a <strong>Fix</strong> button that moves only the first payment to that date and re-runs once.</li>
 </ul>
@@ -432,7 +433,7 @@
 <ul>
 <li><strong>Defer by N months</strong> — shift every payment forward, keeping each date as set</li>
 <li><strong>Rebuild plan</strong> — recreate the schedule from the album lines</li>
-<li><strong>Put on Hold</strong> or <strong>Cancel plan</strong> — tags the contact <code>gc-on-hold</code> / <code>gc-plan-cancelled</code> and updates Payment Status</li>
+<li><strong>Put on Hold</strong> or <strong>Cancel plan</strong> — tags the contact <code>gc-on-hold</code> / <code>gc-plan-cancelled</code> and updates Payment Status. Cancel keeps already-collected DD payments in the album and clears the uncollected ones.</li>
 <li><strong>Recreate as-is</strong> — or <strong>Restart after Hold</strong> when the plan is held</li>
 </ul>
 <hr />
