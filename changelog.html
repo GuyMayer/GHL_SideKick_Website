@@ -67,10 +67,27 @@
 <main>
 <h1>SideKick_PS Changelog</h1>
 <h2>Requires AutoHotkey v1.1+</h2>
-<h2>Unreleased (2026-11-02)</h2>
+<h2>v3.1.16 (2026-11-24) — Unified GoCardless lookup, bundles SideKick_GC v1.15.0</h2>
+<h3>Added</h3>
+<ul>
+<li><strong>Settled-order acknowledgement on the GoCardless button.</strong> When the client has no active mandate and the album's payment lines cover the order total (balance £0.00), the GC button now shows an "Order Settled — No Mandate Needed" dialog listing the payment history (dates, methods, amounts) instead of assuming the client has no history. A <strong>Send Mandate Request</strong> button remains so a mandate can still be requested for future orders. New <code>album_balance.py</code> probe (per-group order total vs payments) powers the check, wired into the unified CLI as <code>album-balance</code>.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>GoCardless button now finds clients the same way as SideKick_GC.</strong> It checks email, then name, then the shoot reference, so a partner's mandate paying the order is found and no "Same client?" prompt appears for a shoot-reference match. A new SideKick launch button is on the toolbar.</li>
+</ul>
+<ul>
+<li><strong>"Order Settled" no longer shown for unpaid orders.</strong> The settled check now counts only money actually received; proposed Direct Debit lines, account corrections and future-dated lines are ignored.</li>
+</ul>
+<ul>
+<li><strong>Cancel plan now keeps already-collected DD paylines.</strong> The Amend / Defer "Cancel plan" action previously cleared every GoCardless DD line from the album, including instalments already collected. It now keeps the collected lines (the count shown in the dialog) and clears only the uncollected ones. <code>write_psa_payments.py</code> gains <code>--keep-first N</code> (with <code>--clear-method-all</code>, keep the N matching lines with the earliest date).</li>
+</ul>
+<ul>
+<li><strong>Amend defer/rebuild appended instead of replacing — doubled schedules.</strong> A 2026-11-02 change dropped the <code>--clear-method-all</code> flag from the replace path, so deferred plans were appended onto the old schedule (Bolton P26039P: 20 old + 4 new lines, balance guard fired). Replace/rebuild now clears the method lines again, keeps the collected head via <code>--keep-first</code>, and the post-injection balance check compares against the plan balance plus the kept collected lines. The defer months dropdown now shows the resulting start date per option ("2 months — February, from 01/02/2027") and only appears when "Defer by N months" is selected.</li>
+</ul>
 <h3>Changed</h3>
 <ul>
-<li><strong>What's New dialog replaced with a hosted changelog page.</strong> The version-change popup (unreliable parsing of <code>version.json</code>) is gone. A new <strong>📝 Changelog</strong> button in the Settings window opens the release notes in the browser, HTML-formatted, at https://ps.ghl-sidekick.com/changelog.html (regenerated from this file by <code>_Tools/gen_changelog_html.py</code>).</li>
+<li><strong>What's New dialog replaced with a hosted changelog page.</strong> The version-change popup (unreliable parsing of <code>version.json</code>) is gone. A new <strong>📝 Changelog</strong> button in the Settings window opens the release notes in the browser, HTML-formatted, at &lt;https://ps.ghl-sidekick.com/changelog.html&gt; (regenerated from this file by <code>_Tools/gen_changelog_html.py</code>).</li>
 </ul>
 <ul>
 <li><strong>Searchable dropdowns across Settings.</strong> Every dropdown in the Settings window (GHL contact/opp tags, Lead Flow, Print, Cardly, GoCardless templates, Toolbar, Display, Sounds, editor) now opens a dark popup with a <strong>Search…</strong> box instead of the native list. Typing filters; Up/Down/Enter/Esc work. Tag and template lists add <strong>(None)</strong> (clears the value) and <strong>(refresh)</strong> (reloads the list from GHL and reopens the popup). The separate 🔄 / Refresh / ▾ buttons are removed. Free text is still accepted in the tag, template and folder boxes (Enter with no match keeps what you typed). Implemented in the new <code>Inc_DropPicker.ahk</code>; each field keeps its own variable and g-label.</li>
